@@ -1,0 +1,214 @@
+---
+description: Desc: Introduces Svelte 5 “snippets” as the replacement for slots, covering syntax, data passing, and typing. When: Pull whenever the agent needs to project content, define multiple content areas, or migrate slot‑based APIs.
+globs: 
+alwaysApply: false
+---
+# Snippets in Svelte 5
+
+Snippets, introduced in Svelte 5, are a powerful way to define reusable chunks of markup within or between components. They replace and enhance the functionality of Svelte 4's slots.
+
+## Purpose
+
+-   Create reusable UI fragments.
+-   Pass markup from a parent component to a child component (similar to slots).
+-   Define sections of UI that can be conditionally or repeatedly rendered.
+-   Allow child components to pass data back to the snippet's context.
+
+## Syntax
+
+**Defining a Snippet:**
+```svelte
+{#snippet snippetName(param1, param2, ...)}
+	<!-- Markup using param1, param2, etc. -->
+	<p>Hello, {param1}!</p>
+{/snippet}
+```
+-   `snippetName`: The identifier for the snippet.
+-   `param1, param2, ...`: Optional parameters the snippet can accept. These can have default values and be destructured. Rest parameters (`...rest`) are NOT allowed.
+
+**Rendering a Snippet:**
+Use the `{@render ...}` tag:
+```svelte
+{@render snippetName(arg1, arg2)}
+```
+
+## Usage & Examples
+
+**Basic Reusable Snippet:**
+```svelte
+<script lang="ts">
+	let name = $state("World");
+</script>
+
+{#snippet greeting(personName: string, punctuation = '!')}
+	<p>Hello, {personName}{punctuation}</p>
+{/snippet}
+
+{@render greeting(name)}             <!-- Renders: <p>Hello, World!</p> -->
+{@render greeting("Alice", ".")}    <!-- Renders: <p>Hello, Alice.</p> -->
+{@render greeting("Bob")}            <!-- Renders: <p>Hello, Bob!</p> -->
+```
+
+**Passing Snippets to Components (like Slots):**
+
+**Child Component (`Card.svelte`):**
+```svelte
+<!--- file: Card.svelte --->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+
+	// Define props that expect snippets
+	let {
+		header,
+		children, // Default/main content snippet
+		footer
+	}: {
+		header?: Snippet; // Optional header snippet
+		children: Snippet<[string]>; // Children snippet expecting a string param
+		footer?: Snippet;
+	} = $props();
+
+	let cardId = $state("card-123");
+</script>
+
+<div class="card">
+	<header>
+		{#if header}
+			{@render header()}
+		{:else}
+			<p>Default Header</p>
+		{/if}
+	</header>
+	<main>
+		<!-- Pass data (cardId) to the children snippet -->
+		{@render children(cardId)}
+	</main>
+	<footer>
+		<!-- Optional rendering of footer -->
+		{@render footer?.()}
+	</footer>
+</div>
+```
+
+**Parent Component (`App.svelte`):**
+```svelte
+<!--- file: App.svelte --->
+<script lang="ts">
+	import Card from './Card.svelte';
+</script>
+
+<Card>
+	<!-- This implicitly becomes the 'children' snippet -->
+	{#snippet children(idFromCard: string)}
+		<p>This is the main content for card {idFromCard}.</p>
+		<p>It receives data from the Card component.</p>
+	{/snippet}
+
+	<!-- Named snippet for 'header' -->
+	{#snippet header()}
+		<h2>Card Title</h2>
+	{/snippet}
+	<!-- Named snippet for 'footer' -->
+	{#snippet footer()}
+		<small>&copy; 2024 My App</small>
+	{/snippet}
+</Card>
+
+<hr/>
+
+<!-- Card without header/footer, children snippet defined inline -->
+<Card>
+    {(id) => `Content for card ${id} using inline snippet definition!`}
+</Card>
+```
+
+## Key Concepts
+
+### Scope
+-   Snippets can access variables from their outer lexical scope (e.g., from the component's `<script>` or an enclosing `{#each}` block).
+-   Snippets are "visible" to siblings and children of siblings within the same lexical scope. They cannot be rendered from outside their defining scope unless passed as props.
+
+### Implicit `children` Snippet
+-   Any non-`{#snippet ...}` content placed directly inside component tags implicitly becomes a snippet named `children`.
+-   A component can access this via `let { children } = $props();` and render it using `{@render children()}`.
+-   You cannot have an explicit prop named `children` if you also use implicit children content.
+
+### Passing Data to Snippets (like `let:` in Slots)
+-   When rendering a snippet from a child component (e.g., `{@render children(someData)}`), the data (`someData`) is passed to the snippet definition in the parent.
+-   The parent defines the snippet to accept this data: `{#snippet children(dataFromChild) ...}`.
+
+### Optional Snippet Props & Rendering
+-   If a snippet prop might not be provided, use optional chaining with `{@render snippetName?.()}`.
+-   Alternatively, use an `{#if snippetName} {@render snippetName()} {:else} fallback {/if}` block.
+
+### Typing Snippets
+Use the `Snippet` type from `'svelte'`.
+```typescript
+import type { Snippet } from 'svelte';
+
+// Snippet with no parameters
+let mySnippet: Snippet;
+
+// Snippet with one string parameter and one optional number parameter
+let complexSnippet: Snippet<[string, number?]>;
+
+// In $props
+let { userCard }: { userCard: Snippet<[{ name: string; age: number }]> } = $props();
+```
+The type argument to `Snippet` is a tuple representing the parameter types.
+
+### Exporting Snippets
+-   Snippets declared at the top level of a `.svelte` file can be exported from a `<script module>` for use in other components.
+-   Condition: The exported snippet must not reference any declarations from a non-module `<script>` block (instance script).
+
+**`shared-ui.svelte`:**
+```svelte
+<!--- file: shared-ui.svelte --->
+<script module lang="ts">
+	export { simpleMessage };
+</script>
+
+{#snippet simpleMessage(text: string)}
+	<div class="message">{text}</div>
+{/snippet}
+```
+**`App.svelte`:**
+```svelte
+<!--- file: App.svelte --->
+<script lang="ts">
+	import { simpleMessage } from './shared-ui.svelte';
+</script>
+
+{@render simpleMessage("Exported snippet!")}
+```
+
+### Programmatic Snippets
+Advanced use: `createRawSnippet` from `svelte` can create snippets programmatically.
+
+### Snippets vs. Svelte 4 Slots
+-   Snippets are the Svelte 5 replacement for slots.
+-   Slots are deprecated but continue to work in Svelte 5 for backward compatibility.
+-   You can pass snippets to a component that uses legacy `<slot>` tags. The default snippet becomes `<slot />`, and named snippets map to `<slot name="xxx" />`.
+-   You **cannot** pass legacy slot syntax to a component that expects snippets (i.e., uses `{@render ...}`).
+
+### LLM Guidance
+
+*   **Default for Content Projection:** When a component needs to accept and render arbitrary markup from its parent, instruct the LLM to use snippets.
+*   **`children` Snippet:** For simple, single content areas, use the implicit `children` snippet pattern:
+    *   Parent: `<Child>Markup here</Child>`
+    *   Child: `let { children } = $props(); ... {@render children?.()}`
+*   **Named Snippets:** For multiple, distinct content areas, use named snippets:
+    *   Parent: `<Child> {#snippet header()}...{/snippet} {#snippet footer()}...{/snippet} </Child>`
+    *   Child: `let { header, footer } = $props(); ... {@render header?.()} ... {@render footer?.()}`
+*   **Data Passing:**
+    *   To pass data *from the child component to the snippet provided by the parent* (like `let:` in Svelte 4 slots):
+        *   Child: `{@render mySnippetProp(dataForSnippet)}`
+        *   Parent: `<Child> {#snippet mySnippetProp(dataFromChild)} <p>{dataFromChild}</p> {/snippet} </Child>`
+*   **Render Tag:** Always use `{@render ...}` to render snippets. Do not just put `{snippetVariable}` in the markup, as that would stringify the snippet object.
+*   **Optional Rendering:** If a snippet prop is optional, LLM should use `{@render propName?.()}` or an `{#if propName}` block.
+*   **Typing:** If in a TypeScript context, strongly encourage typing snippet props using `import type { Snippet } from 'svelte';`.
+*   **Migration from Slots:** When asked to migrate Svelte 4 slots to Svelte 5, guide towards this snippet pattern.
+    *   `<slot />` -> `{@render children?.()}` (with `children` prop)
+    *   `<slot name="foo" />` -> `{@render foo?.()}` (with `foo` prop)
+    *   `<slot item={data} />` and `let:item={val}` -> `{@render children(data)}` and `{#snippet children(val)}...{/snippet}`.
+*   **No Rest Parameters:** Snippets cannot have rest parameters (`...args`). If multiple dynamic values are needed, pass them as an array or object.

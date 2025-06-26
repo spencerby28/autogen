@@ -1,0 +1,149 @@
+---
+description: Desc: Lists supported file types (.svelte, .svelte.ts, .svelte.js) and explains <script>, <script module>, and <style> sections. When: Pull whenever the agent must decide where generated code should live or troubleshoot compile‑time file placement issues.
+globs: 
+alwaysApply: false
+---
+# Svelte File Structures
+
+This document outlines the different file types Svelte works with and their purpose.
+
+## `.svelte` Files
+
+`.svelte` files are the core building blocks of Svelte applications. They define reusable components.
+
+### Structure
+
+A `.svelte` file can contain up to three main sections, all of which are optional:
+
+1.  **`<script>` block:** Contains JavaScript/TypeScript logic for the component instance.
+2.  **`<script module>` block:** Contains JavaScript/TypeScript logic that runs once per module, not per instance.
+3.  **Markup:** HTML-like structure for the component's template.
+4.  **`<style>` block:** Contains CSS styles scoped to the component.
+
+```svelte
+<!--- file: MyComponent.svelte --->
+<script module lang="ts">
+	// Module-level logic (runs once when module is imported)
+	// Rarely used, but good for shared constants or setup related to the component type.
+	let moduleInitialized = false;
+	if (!moduleInitialized) {
+		console.log('MyComponent module initialized');
+		moduleInitialized = true;
+	}
+
+	export function utilityFunction() {
+		return "I'm a module export!";
+	}
+</script>
+
+<script lang="ts">
+	// Instance-level logic (runs for each component instance)
+	import { onMount } from 'svelte';
+
+	let instanceMessage = $state('Hello from instance!');
+	let { initialProp = 'default' } = $props();
+
+	onMount(() => {
+		console.log('MyComponent instance mounted with prop:', initialProp);
+	});
+
+	function handleClick() {
+		instanceMessage = 'Instance clicked!';
+	}
+</script>
+
+<!-- Markup: Zero or more HTML elements, Svelte components, or Svelte control flow blocks -->
+<div class="my-component">
+	<p>{instanceMessage}</p>
+	<button onclick={handleClick}>Click Me</button>
+	<p>Initial Prop: {initialProp}</p>
+</div>
+
+<style>
+	/* Styles scoped to this component */
+	.my-component {
+		border: 1px solid blue;
+		padding: 1em;
+	}
+	p {
+		color: navy;
+	}
+</style>
+```
+
+### Key Concepts for `.svelte` files:
+
+*   **`<script>` (Instance Script):**
+    *   Runs when a component instance is created.
+    *   Use runes like `$state`, `$derived`, `$effect`, `$props` here.
+    *   Top-level variable declarations (using `$state`) and imports are accessible in the markup.
+    *   Can use `lang="ts"` for TypeScript.
+*   **`<script module>` (Module Script):**
+    *   Runs once when the module first evaluates.
+    *   Variables declared here are accessible in the instance script and markup but not vice-versa.
+    *   Can `export` bindings (except `default`, which is the component itself).
+    *   Useful for logic that should be shared across all instances or that needs to run only once.
+    *   Svelte 4 equivalent: `<script context="module">`.
+*   **`<style>`:**
+    *   CSS is scoped by default, preventing styles from leaking to other components.
+    *   Achieved by adding a unique class (e.g., `svelte-xyz`) to elements and selectors.
+    *   See `styling/scoped-styles.md` and `styling/global-styles.md` for more.
+
+## `.svelte.js` and `.svelte.ts` Files
+
+These files behave like regular JavaScript or TypeScript modules but with the added capability of using Svelte runes.
+
+### Purpose
+
+*   Creating reusable reactive logic outside of components.
+*   Sharing reactive state across different parts of an application.
+
+**Example: `utils/reactive-counter.svelte.ts`**
+```typescript
+// file: utils/reactive-counter.svelte.ts
+export function createCounter(initialValue: number = 0) {
+	let count = $state(initialValue);
+
+	function increment() {
+		count++;
+	}
+
+	function decrement() {
+		count--;
+	}
+
+	return {
+		get count() { return count; }, // Expose current value reactively
+		increment,
+		decrement
+	};
+}
+
+// Shared state example
+export const sharedPreferences = $state({
+	theme: 'light',
+	notificationsEnabled: true
+});
+
+// Note: You cannot export reassigned state directly.
+// export let mutableCount = $state(0); // THIS IS DISALLOWED if mutableCount is reassigned elsewhere.
+// Instead, export the object and mutate its properties, or export getter/setter functions.
+```
+
+### Key Concepts for `.svelte.js`/`.svelte.ts` files:
+
+*   **Runes:** `$state`, `$derived`, `$effect` can be used as if in a Svelte component's `<script>` block.
+*   **Reactivity:** State declared with `$state` is reactive. Functions using this state will re-evaluate as expected if they are part of a reactive chain (e.g., called within a `$derived` or `$effect` in a component).
+*   **State Sharing:**
+    *   You can export state directly if it's an object/array and you only mutate its properties (e.g., `sharedPreferences.theme = 'dark'`).
+    *   You **cannot** export state that is directly reassigned (e.g., `let count = $state(0); export { count }; count++` in another function in the same module). This is because the compiler transforms direct references, and this transformation can't span modules.
+    *   If you need to export reassigned state, export getter and setter functions instead.
+
+### LLM Guidance
+
+*   **Component Logic:** For UI components, always generate `.svelte` files.
+*   **Reusable Reactive Logic:** If the user asks for reusable reactive functions or stateful utilities not tied to a specific component's markup, consider `.svelte.js` or `.svelte.ts`.
+*   **State Management:** For simple global state, a `.svelte.ts` file exporting `$state` objects (mutated internally or via exported functions) is a viable Svelte 5 pattern, often simpler than traditional stores for many use cases.
+*   **Imports:** Remind the user (or ensure in generated code) that runes are part of the Svelte "language" and do not need to be imported.
+*   **File Extensions:** When using runes in `.js`/`.ts` files, ensure the filename ends with `.svelte.js` or `.svelte.ts` so the Svelte compiler processes them correctly.
+*   **TypeScript:** If TypeScript is used, encourage `lang="ts"` in `<script>` blocks in `.svelte` files and use `.svelte.ts` for reactive logic files.

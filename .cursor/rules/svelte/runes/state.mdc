@@ -1,0 +1,227 @@
+---
+description: Desc: Explains $state for creating deeply reactive variables that drive UI updates and other computations. When: Pull any time the agent must declare or mutate reactive data that other runes will observe.
+globs: 
+alwaysApply: false
+---
+# State Management with $state
+
+The `$state` rune is Svelte 5's primary mechanism for creating reactive state. When a variable declared with `$state` changes, any part of your application that depends on it will automatically update.
+
+## Purpose
+
+To declare a piece of data as reactive, meaning changes to it should trigger updates in the UI or re-evaluate derived computations and effects.
+
+## Syntax
+
+```javascript
+let variableName = $state(initialValue);
+// or in a class
+class MyClass {
+  myField = $state(initialValue);
+  constructor(anotherInitialValue) {
+    this.anotherField = $state(anotherInitialValue); // First assignment in constructor
+  }
+}
+```
+
+-   `$state` is a rune, not a regular function. It doesn't need to be imported.
+-   It's used as an initializer for a `let` variable or a class field.
+
+## Usage & Examples
+
+**Basic Reactive Variable:**
+
+```svelte
+<script lang="ts">
+	let count = $state(0);
+
+	function increment() {
+		count++; // Direct mutation triggers reactivity
+	}
+</script>
+
+<button onclick={increment}>
+	Clicked: {count} times
+</button>
+<p>Current count: {count}</p>
+```
+
+**Deep State (Objects and Arrays):**
+`$state` creates deeply reactive proxies for objects and arrays.
+
+```svelte
+<script lang="ts">
+	let user = $state({ name: 'Alice', age: 30 });
+	let todos = $state([{ id: 1, text: 'Learn Svelte', done: false }]);
+
+	function updateUser() {
+		user.name = 'Alicia'; // Granular update for user.name
+		user.age++;
+	}
+
+	function addTodo() {
+		// Pushing to the array triggers updates, and the new object is also proxied
+		todos.push({ id: todos.length + 1, text: 'Build something cool', done: false });
+	}
+
+    function toggleTodo(index: number) {
+        todos[index].done = !todos[index].done; // Mutating property of an object in the array
+    }
+</script>
+
+<p>User: {user.name}, Age: {user.age}</p>
+<button onclick={updateUser}>Update User</button>
+
+<ul>
+	{#each todos as todo, i}
+		<li style:text-decoration={todo.done ? 'line-through' : 'none'} onclick={() => toggleTodo(i)}>
+			{todo.text}
+		</li>
+	{/each}
+</ul>
+<button onclick={addTodo}>Add Todo</button>
+```
+**Gotcha with Deep State & Destructuring:** Destructured values from reactive objects are **not** themselves reactive references if the original object's property changes. They are snapshots at the time of destructuring.
+
+```javascript
+let user = $state({ name: 'Bob' });
+let { name } = user; // `name` here is 'Bob' (a string), not a reactive reference
+
+user.name = 'Robert'; // `user.name` is 'Robert'
+console.log(name);    // `name` is still 'Bob'
+```
+
+**State in Classes:**
+`$state` can be used for class fields or as the first assignment to a property in the `constructor`.
+
+```javascript
+// my-todo-class.svelte.ts
+export class Todo {
+	text = $state('');
+	done = $state(false);
+
+	constructor(initialText: string) {
+		this.text = initialText; // $state() is implicitly called by the compiler here for the first assignment
+	}
+
+	toggle = () => {
+		this.done = !this.done;
+	}
+}
+```
+**Gotcha with Class Methods:** When passing class methods as event handlers, ensure `this` context is correct. Use an arrow function for the method or wrap the call in an arrow function in the template.
+```svelte
+<script lang="ts">
+    import { Todo } from './my-todo-class.svelte';
+    let todoItem = $state(new Todo('My first task'));
+</script>
+
+<!-- Correct: using an arrow function in the template -->
+<button onclick={() => todoItem.toggle()}>Toggle</button>
+
+<!-- Correct: if `toggle` was defined as `toggle = () => { ... }` in the class -->
+<button onclick={todoItem.toggle}>Toggle (if arrow method in class)</button>
+```
+
+## `$state.raw`
+
+For objects or arrays where you don't need deep reactivity and want to avoid the overhead of proxies, use `$state.raw`.
+Raw state can only be updated by reassigning the variable entirely. Internal mutations have no effect.
+
+```svelte
+<script lang="ts">
+	let rawUser = $state.raw({ name: 'Charlie', age: 25 });
+
+	function attemptMutation() {
+		rawUser.age += 1; // This will NOT trigger reactive updates
+		console.log('Attempted rawUser.age:', rawUser.age); // Age changes, but UI won't update
+	}
+
+	function reassignUser() {
+		// This WILL trigger reactive updates
+		rawUser = { name: 'Charles', age: rawUser.age + 1 };
+	}
+</script>
+<p>Raw User: {rawUser.name}, Age: {rawUser.age}</p>
+<button onclick={attemptMutation}>Attempt Mutation (No UI Update)</button>
+<button onclick={reassignUser}>Reassign User (UI Updates)</button>
+```
+-   `$state.raw` can contain reactive state (e.g., a raw array of `$state` objects).
+
+## `$state.snapshot`
+
+To get a plain, non-proxied JavaScript object/array from a `$state` proxy, use `$state.snapshot`. This is useful for passing state to external libraries or APIs that don't expect proxies (e.g., `JSON.stringify`, `structuredClone`).
+
+```svelte
+<script lang="ts">
+	let reactiveCounter = $state({ count: 0 });
+
+	function logSnapshot() {
+		const snapshot = $state.snapshot(reactiveCounter);
+		console.log(snapshot); // Logs { count: 0 }, not a Proxy
+		// console.log(JSON.stringify(reactiveCounter)); // Works, but snapshot is cleaner for other uses
+	}
+</script>
+
+<button onclick={logSnapshot}>Log Snapshot</button>
+```
+
+## Passing State
+
+### Into Functions
+JavaScript is pass-by-value. When you pass a primitive `$state` variable (like a number or string) to a function, its current value is passed, not a reactive reference.
+```javascript
+let count = $state(0);
+
+function displayCount(val) {
+  console.log(val); // Logs the value of count at the time of calling
+}
+displayCount(count); // Passes current value of count
+
+count = 5; // displayCount won't be re-invoked automatically
+```
+If a function needs to react to changes or access the *current* value of state, you can:
+1.  Pass the reactive object/array itself (if it's an object/array).
+2.  Pass a getter function: `add(() => a, () => b)`.
+3.  Use `$derived` or `$effect` if the function's result or side-effect should be reactive.
+
+### Across Modules
+State can be declared in `.svelte.js` or `.svelte.ts` files.
+**Rules for exporting state:**
+1.  **Allowed:** Exporting a `$state` object/array and mutating its properties from within the module or from importing modules.
+    ```typescript
+    // file: store.svelte.ts
+    export const user = $state({ name: 'Dana' });
+    export function changeName(newName: string) {
+        user.name = newName;
+    }
+    ```
+2.  **Disallowed:** Directly exporting a `$state` variable that is later reassigned within its defining module.
+    ```typescript
+    // file: store.svelte.ts
+    // export let count = $state(0); // PROBLEM IF REASSIGNED
+    // export function increment() { count++; } // This reassignment makes direct export problematic
+    ```
+    The compiler transforms `count` references, and this transformation doesn't carry across modules.
+    **Solution:** Do not reassign it, or do not export it directly (export getters/setters instead).
+    ```typescript
+    // file: store.svelte.ts
+    let count = $state(0);
+    export function getCount() { return count; }
+    export function increment() { count++; }
+    ```
+
+### LLM Guidance
+
+*   **Primary State:** For any local component state that needs to trigger UI updates or other reactive computations when it changes, use `let myVar = $state(initialValue);`.
+*   **Direct Interaction:** Treat `$state` variables like normal JavaScript variables. Read from them directly (`myVar`) and write to them directly (`myVar = newValue`, `myVar.prop = newProp`, `myArray.push(item)`). No special setters or getters are usually needed for interaction.
+*   **Objects/Arrays:** `$state` makes objects and arrays deeply reactive by default. Mutations to nested properties or array elements will trigger updates.
+*   **Classes:** Use `$state` for class fields to make instances reactive. Remember `this` context for methods: prefer arrow functions for methods passed as callbacks or use `() => instance.method()` in templates.
+*   **`$state.raw`:** Recommend for large, non-mutated objects/arrays to optimize performance if deep reactivity is unnecessary. Emphasize that updates require full reassignment.
+*   **`$state.snapshot`:** Use when needing a plain JS version of a state proxy, especially for external APIs or debugging.
+*   **Destructuring:** Warn against destructuring reactive objects if the destructured variables need to stay in sync with the original object's properties. Advise direct property access (`object.property`) instead for reactivity.
+*   **Module State:**
+    *   For shared state in `.svelte.js`/`.svelte.ts` files:
+        *   If exporting an object/array, it's fine to mutate its properties (`shared.foo = ...`).
+        *   If a primitive or the entire object/array needs reassignment (`count = ...`), do not export the state variable directly. Export getter and/or setter functions instead.
+*   **No Import:** Remind that `$state` (and other runes) are keywords and don't need importing.

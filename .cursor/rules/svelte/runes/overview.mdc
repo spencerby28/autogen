@@ -1,0 +1,57 @@
+---
+description: Desc: High‑level primer on what runes are, why they exist, and the global rules they follow. When: Pull whenever the agent needs a foundational definition of runes or a shared glossary for subsequent rule logic.
+globs: 
+alwaysApply: false
+---
+# Runes Overview
+
+Runes are special symbols in Svelte 5 that control the compiler. They provide a more explicit and powerful way to manage reactivity and component behavior compared to Svelte 4's implicit reactivity.
+
+## What are Runes?
+
+*   **Compiler Instructions:** Think of runes as keywords in the Svelte language. They tell the Svelte compiler how to handle reactivity, props, effects, etc.
+*   **Syntax:** Runes have a `$` prefix and look like function calls (e.g., `$state(0)`, `$props()`).
+*   **Not Regular Functions:**
+    *   They **do not** need to be imported. They are globally available in `.svelte` and `.svelte.js`/`.svelte.ts` files.
+    *   They are **not** first-class values. You cannot assign a rune itself to a variable or pass it as an argument.
+    *   `let myStateFunc = $state; // INVALID`
+    *   `runMyEffect($effect); // INVALID`
+*   **Contextual Validity:** Runes are only valid in specific positions (e.g., `$state()` as a variable initializer). The compiler will error if a rune is used incorrectly.
+
+## Why Runes?
+
+Runes were introduced in Svelte 5 to:
+
+1.  **Make Reactivity Explicit:** Clearly indicates which variables are reactive.
+2.  **Enable Universal Reactivity:** Allows Svelte's reactive primitives to be used outside of component top-level scopes, including in regular `.svelte.js`/`.svelte.ts` files. This greatly simplifies state management and reusable logic.
+3.  **Improve Predictability:** Reduces ambiguity and "magic" associated with Svelte 4's `let` and `$:`.
+4.  **Enhance Performance:** Enables more fine-grained reactivity and optimizations.
+5.  **Better TypeScript Integration:** Runes are more naturally compatible with TypeScript's type system.
+
+## Common Runes
+
+*   **`$state`**: Declares reactive state. (See `runes/rune-state.md`)
+*   **`$derived`**: Declares computed state derived from other reactive state. (See `runes/rune-derived.md`)
+*   **`$effect`**: Runs side effects in response to state changes. (See `runes/rune-effect.md`)
+*   **`$props`**: Accesses component properties. (See `runes/rune-props.md`)
+*   **`$bindable`**: Marks a prop as eligible for two-way binding. (See `runes/rune-bindable.md`)
+*   **`$inspect`**: Logs reactive values and their changes during development. (See `runes/rune-inspect.md`)
+*   **`$host`**: Accesses the host custom element (when compiling to custom elements). (See `runes/rune-host.md`)
+
+## Legacy Context (Svelte 4 vs. Svelte 5)
+
+*   Runes **did not exist** before Svelte 5.
+*   Svelte 4 relied on implicit reactivity for `let` declarations at the component's top level and `$: ` for derived values and side effects. Runes replace these mechanisms in Svelte 5's "runes mode".
+*   Svelte 5 can operate in a legacy mode for backward compatibility, but new development should prefer runes.
+
+### LLM Guidance
+
+*   **Default to Runes:** When generating Svelte 5 code, **always** use runes for reactivity, props, and effects.
+*   **No Imports:** Do not generate import statements for runes.
+*   **Correct Placement:**
+    *   `$state()`: Use as an initializer for a `let` variable, or in class field declarations.
+    *   `$derived()`: Use as an initializer for a `let` or `const` variable.
+    *   `$effect()`: Use as a top-level statement in `<script>` or within functions in `.svelte.js`/`.svelte.ts` files.
+    *   `$props()`: Use as an initializer for a `let` variable, typically destructured, at the top-level of a component's `<script>` block.
+*   **Distinguish from Stores:** While runes look like `$`-prefixed store subscriptions (e.g., `$myStore`), they are fundamentally different. Runes are compiler instructions for core reactivity, whereas `$store` is a subscription mechanism for store objects.
+*   **Error Handling:** If the user attempts to use a rune incorrectly (e.g., assigning it to a variable, calling it outside its valid context), guide them to the correct usage pattern based on the specific rune.

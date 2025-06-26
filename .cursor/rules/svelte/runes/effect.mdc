@@ -1,0 +1,194 @@
+---
+description: Desc: Covers $effect, $effect.pre, and $effect.root for running side effects, cleanup, and lifecycle timing. When: Pull whenever the agent must interact with the outside world (DOM, timers, APIs, subscriptions) in response to reactive changes.
+globs: 
+alwaysApply: false
+---
+ Side Effects with $effect
+
+The `$effect` rune in Svelte 5 is used to run side effects in response to changes in reactive state. These effects run in the browser, not during server-side rendering.
+
+## Purpose
+
+To perform actions that interact with the outside world or browser APIs when state changes, such as:
+-   Calling third-party libraries.
+-   Manually manipulating the DOM (e.g., drawing on a `<canvas>`).
+-   Making network requests.
+-   Setting up and tearing down event listeners or timers.
+
+## Syntax
+
+```javascript
+$effect(() => {
+	// Code to run when dependencies change
+	// This function can optionally return a cleanup function
+
+	return () => {
+		// Cleanup logic (runs before the effect re-runs, or when the component/effect is destroyed)
+	};
+});
+```
+-   `$effect` is a rune, not a regular function. It doesn't need to be imported.
+-   It takes a function as an argument.
+
+## Usage & Examples
+
+**Basic Effect (Logging):**
+
+```svelte
+<script lang="ts">
+	let count = $state(0);
+
+	$effect(() => {
+		console.log(`The count is now: ${count}`);
+		// This effect re-runs whenever `count` changes.
+	});
+</script>
+
+<button onclick={() => count++}>Increment: {count}</button>
+```
+
+**Effect with Cleanup (Interval Timer):**
+
+```svelte
+<script lang="ts">
+	let intervalMs = $state(1000);
+	let tickCount = $state(0);
+
+	$effect(() => {
+		console.log(`Setting up interval with ${intervalMs}ms`);
+		const intervalId = setInterval(() => {
+			tickCount++;
+			console.log('Tick!', tickCount);
+		}, intervalMs);
+
+		// Cleanup function:
+		// Runs when `intervalMs` changes (before the effect re-runs with the new intervalMs)
+		// or when the component containing this effect is destroyed.
+		return () => {
+			console.log(`Clearing interval with ${intervalMs}ms`);
+			clearInterval(intervalId);
+		};
+	});
+</script>
+
+<p>Tick Count: {tickCount}</p>
+<button onclick={() => intervalMs /= 2}>Faster</button>
+<button onclick={() => intervalMs *= 2}>Slower</button>
+```
+
+## Key Concepts
+
+### Lifecycle
+-   Effects run **after** the component has been mounted to the DOM.
+-   They run in a [microtask](mdc:https:/developer.mozilla.org/en-US/docs/Web/API/HTML_DOM_API/Microtask_guide) after state changes and after any DOM updates have been applied.
+-   Re-runs are batched (multiple state changes in one tick won't cause multiple separate runs).
+-   **Cleanup Function:** If an effect returns a function, this "teardown" or "cleanup" function is executed:
+    1.  Immediately before the effect re-runs due to dependency changes.
+    2.  When the effect is destroyed (e.g., component unmounts, or parent effect re-runs if nested).
+
+### Dependencies
+-   `$effect` automatically tracks reactive values (`$state`, `$derived`, `$props`) that are **synchronously** read inside its function body (or in functions called synchronously from within it).
+-   When these dependencies change, the `$effect` schedules a re-run.
+-   **Asynchronous Reads:** Values read asynchronously (e.g., after `await`, inside `setTimeout`, `Promise.then`) are **not** tracked as dependencies.
+    ```typescript
+    $effect(() => {
+        const currentDocumentTitle = document.title; // Tracked if `document.title` was from a reactive source
+        setTimeout(() => {
+            console.log(someState); // `someState` read here is NOT a dependency of the effect
+        }, 100);
+    });
+    ```
+-   **Conditional Dependencies:** An effect only depends on values read during its *last* execution. If a conditional block (`if`) prevents a reactive value from being read, that value is not a dependency until the condition changes and it *is* read.
+-   **Object Properties vs. Object Itself:**
+    *   Reading a property (`state.value`): The effect depends on `state.value`.
+    *   Reading the object itself (`state;`): The effect runs once (if `state` is never reassigned). It does *not* re-run if properties of `state` mutate, unless `state` itself is a `$derived` value (which creates a new object reference on change).
+-   Use `untrack()` from `svelte` to read a reactive value inside an effect *without* making it a dependency.
+
+### `$effect.pre`
+-   Runs **before** DOM updates, unlike the standard `$effect` which runs after.
+-   Useful for tasks like measuring DOM elements before they change or auto-scrolling.
+-   Works exactly like `$effect` regarding dependencies and cleanup.
+
+```svelte
+<script lang="ts">
+	import { tick } from 'svelte';
+	let divElement = $state<HTMLDivElement | undefined>();
+	let messages = $state<string[]>(['Hello']);
+
+	$effect.pre(() => {
+		if (!divElement) return;
+		messages.length; // Track `messages.length` as a dependency
+
+		// If nearly scrolled to bottom, autoscroll after DOM update
+		if (divElement.offsetHeight + divElement.scrollTop > divElement.scrollHeight - 20) {
+			tick().then(() => { // `tick()` waits for DOM updates
+				divElement.scrollTo(0, divElement.scrollHeight);
+			});
+		}
+	});
+</script>
+
+<div bind:this={divElement} style="height:100px; overflow:auto;">
+	{#each messages as message}<p>{message}</p>{/each}
+</div>
+<button onclick={() => messages = [...messages, `Message ${messages.length + 1}`]}>Add</button>
+```
+
+### `$effect.tracking`
+-   An advanced rune: `$effect.tracking()` returns `true` if called within a tracking context (like an effect or template expression) and `false` otherwise.
+-   Useful for creating custom reactive abstractions.
+
+### `$effect.root`
+-   An advanced rune: Creates a non-tracked scope that doesn't auto-cleanup.
+-   Effects created inside `$effect.root` are not tied to a component's lifecycle unless manually managed.
+-   Returns a `destroy` function to manually clean up the root scope and its nested effects.
+-   Allows creating effects outside component initialization.
+
+```javascript
+const destroyRootEffect = $effect.root(() => {
+	// This $effect is managed by the $effect.root
+	$effect(() => {
+		console.log('Effect inside root');
+		return () => console.log('Cleaning up effect inside root');
+	});
+
+	return () => {
+		console.log('Cleaning up root effect itself');
+		// All effects created within this $effect.root are destroyed here
+	};
+});
+
+// Later...
+// destroyRootEffect();
+```
+
+### When NOT to use `$effect` (Important Gotcha)
+-   **Avoid updating state inside effects if possible.** This can lead to convoluted logic and infinite loops.
+-   **Do not use `$effect` to synchronize state (derive values).** Use `$derived` instead.
+    *   **Incorrect:**
+        ```javascript
+        let count = $state(0);
+        let doubled = $state(0);
+        $effect(() => { doubled = count * 2; }); // BAD: Use $derived
+        ```
+    *   **Correct:**
+        ```javascript
+        let count = $state(0);
+        let doubled = $derived(count * 2);
+        ```
+-   For complex two-way data flows (e.g., two inputs controlling each other based on a total), prefer event callbacks or [function bindings](mdc:directives/directive-bind.md#function-bindings) over multiple effects trying to sync values.
+-   If you *must* update state within an effect and risk an infinite loop (because the effect reads the same state it writes), use `untrack()` for the read operation that should not trigger re-runs.
+
+### LLM Guidance
+
+*   **Primary Use:** Generate `$effect` for side effects reacting to state changes (DOM manipulation, API calls, logging, timers, third-party lib integration).
+*   **No SSR:** Remind the user that `$effect` only runs in the browser. Any code inside `$effect` that needs to be SSR-compatible must have fallbacks or be structured differently.
+*   **Cleanup Functions:** If an effect sets up anything that needs to be torn down (event listeners, timers, subscriptions, third-party instances), **always** return a cleanup function from the effect.
+*   **Dependencies are Automatic:** Do not manually list dependencies. The LLM should understand that synchronous reads of reactive state create dependencies.
+*   **Asynchronous Code:** Values read after `await` or in `setTimeout`/`Promise.then` callbacks within an effect are *not* dependencies. If an effect needs to re-run based on a value used asynchronously, that value must also be read *synchronously* earlier in the effect, or a separate effect might be needed.
+*   **Avoid State Setting in Effects:** Strongly discourage setting `$state` variables inside an `$effect`. If it seems necessary, first question if `$derived` is more appropriate. If state setting is unavoidable, guide the user to `untrack()` to prevent infinite loops if the effect reads and writes the same state.
+*   **`$effect.pre` vs. `$effect`:**
+    *   Use `$effect.pre` for actions that must happen *before* DOM updates (e.g., reading element dimensions before they change).
+    *   Use standard `$effect` for actions that happen *after* DOM updates.
+*   **`$effect.root`:** Reserve for advanced use cases like library building or manually managed effect scopes outside component lifecycles.
+*   **Prefer `$derived` for Computed Values:** If the goal is to compute a new reactive value based on other state, **always** use `$derived`. Do not use `$effect` to write to another `$state` variable.

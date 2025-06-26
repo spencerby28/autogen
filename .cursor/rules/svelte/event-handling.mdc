@@ -1,0 +1,186 @@
+---
+description: 
+globs: Desc: Explains on<event> attribute syntax, delegated events, and modern equivalents to Svelte 4 modifiers. When: Pull whenever the agent must attach DOM event listeners or convert legacy on: directive patterns.
+alwaysApply: false
+---
+
+# Event Handling in Svelte 5
+
+Svelte 5 changes how DOM events are handled compared to Svelte 4. Event handlers are now treated like regular HTML attributes.
+
+## Purpose
+
+To execute JavaScript code in response to user interactions (like clicks, key presses, mouse movements) or other DOM events.
+
+## Syntax
+
+Event handlers are attributes prefixed with `on`, followed by the event name (all lowercase for standard DOM events).
+
+```svelte
+<element oneventname={handlerFunction} />
+```
+Or inline:
+```svelte
+<element oneventname={() => { /* do something */ }} />
+```
+-   `oneventname`: e.g., `onclick`, `oninput`, `onkeydown`.
+-   `handlerFunction`: A JavaScript function that will be called when the event occurs. The event object is automatically passed as the first argument.
+
+## Usage & Examples
+
+**Basic Click Handler:**
+```svelte
+<script lang="ts">
+	let count = $state(0);
+
+	function handleClick(event: MouseEvent) {
+		console.log('Button clicked!', event);
+		count++;
+	}
+</script>
+
+<button onclick={handleClick}>Click me</button>
+<p>Count: {count}</p>
+```
+
+**Inline Handler:**
+```svelte
+<script lang="ts">
+	let message = $state('Hello');
+</script>
+
+<input
+	value={message}
+	oninput={(event) => message = (event.target as HTMLInputElement).value}
+/>
+<p>Message: {message}</p>
+```
+
+**Shorthand Syntax (if handler name matches prop name):**
+If you have a prop named `onclick` (for example), you can use shorthand.
+```svelte
+<script lang="ts">
+	let { onclick } = $props(); // Assuming parent passes an onclick handler
+</script>
+
+<button {onclick}>Click via Prop</button>
+```
+More commonly, if you define a local function with the exact name of the event attribute:
+```svelte
+<script lang="ts">
+    function onclick() {
+        console.log('Button was clicked using shorthand');
+    }
+</script>
+<button {onclick}>Shorthand Click</button>
+```
+
+**Case Sensitivity:**
+Event attributes are case-sensitive.
+- `onclick` listens to the standard `click` event.
+- `onMyCustomEvent` would listen to a custom event named `MyCustomEvent`.
+
+## Event Modifiers (Legacy Context & Svelte 5 Approach)
+
+In Svelte 4, `on:` directives supported modifiers like `on:click|preventDefault|once={...}`. These are **not** directly supported on Svelte 5's event attributes.
+
+**Svelte 5 Approach:**
+-   Implement modifier logic directly within the handler function.
+    ```svelte
+    <script lang="ts">
+        function handleSubmit(event: SubmitEvent) {
+            event.preventDefault(); // Equivalent of |preventDefault
+            console.log('Form submitted without page reload');
+            // ... further logic ...
+            // To achieve |once, you'd manage state within the component or use a wrapper.
+        }
+    </script>
+    <form onsubmit={handleSubmit}>
+        <button type="submit">Submit</button>
+    </form>
+    ```
+-   **`capture` modifier:** Add `capture` to the event name: `onclickcapture={handler}`.
+-   **`passive`, `nonpassive`:** These are more advanced. If truly needed, an [action (`use:`)](mdc:directives/directive-use-actions.md) or [`{@attach}`](mdc:markup_and_templates/attach-tag.md) would be required to manually `addEventListener` with specific options. Svelte defaults to passive listeners for `touchstart` and `touchmove` for performance.
+-   **Wrapper functions for modifiers:**
+    ```javascript
+    function once(fn) {
+      let called = false;
+      return function(...args) {
+        if (!called) {
+          called = true;
+          fn.apply(this, args);
+        }
+      };
+    }
+    // <button onclick={once(myActualHandler)}>Click once</button>
+    ```
+
+## Event Delegation
+
+Svelte uses event delegation for many common events to improve performance and reduce memory usage. A single listener is attached at the application root.
+
+**Delegated Events Include:** `click`, `input`, `keydown`, `mousedown`, `pointerdown`, etc. (see full list in original docs).
+
+**Gotchas for Delegated Events:**
+1.  **Manual Dispatch:** If manually dispatching an event that Svelte delegates, ensure you set `{ bubbles: true }` for it to reach the root listener.
+2.  **`stopPropagation()`:**
+    *   Using `event.stopPropagation()` in a handler for a delegated event might prevent other Svelte handlers higher up or at the root from firing.
+    *   If using `addEventListener` directly alongside Svelte's declarative handlers, be mindful of `stopPropagation()`. Prefer using `import { on } from 'svelte/events';` for manual listeners to ensure correct behavior with Svelte's delegation.
+
+## Component Events (Callback Props)
+
+In Svelte 5, components "dispatching" events is achieved by accepting **callback props**. The `createEventDispatcher` from Svelte 4 is deprecated.
+
+**Child Component (`CustomButton.svelte`):**
+```svelte
+<!--- file: CustomButton.svelte --->
+<script lang="ts">
+	// Parent will pass an `onCustomClick` function
+	let { label = "Click Me", onCustomClick }: {
+        label?: string;
+        onCustomClick?: (payload: { timestamp: number }) => void;
+    } = $props();
+
+	function handleClick() {
+		if (onCustomClick) {
+			onCustomClick({ timestamp: Date.now() });
+		}
+	}
+</script>
+
+<button onclick={handleClick}>{label}</button>
+```
+
+**Parent Component (`App.svelte`):**
+```svelte
+<!--- file: App.svelte --->
+<script lang="ts">
+	import CustomButton from './CustomButton.svelte';
+
+	function handleChildClick(detail: { timestamp: number }) {
+		console.log('CustomButton clicked at:', new Date(detail.timestamp));
+	}
+</script>
+
+<CustomButton label="Notify Parent" onCustomClick={handleChildClick} />
+```
+
+## LLM Guidance
+
+*   **Syntax:** Use attribute syntax for event handlers: `onclick={handler}`.
+*   **Lowercase:** For standard DOM events, ensure the event name part (e.g., `click` in `onclick`) is all lowercase.
+*   **Event Object:** The first parameter of the handler function is the `Event` object. Type it appropriately if using TypeScript (e.g., `MouseEvent`, `KeyboardEvent`).
+*   **Modifiers:**
+    *   For `preventDefault`, `stopPropagation`, etc., implement this logic inside the handler function itself.
+    *   For `capture`, use `oneventnamecapture={handler}` (e.g., `onclickcapture`).
+    *   Avoid generating Svelte 4 style `|modifier` syntax.
+*   **Component Events:**
+    *   Instead of `createEventDispatcher`, components should accept callback functions as props (e.g., a prop named `onSomethingHappen`).
+    *   The child component calls this prop function when the "event" occurs, passing any necessary data as arguments.
+    *   Guide users to this pattern if they ask about `dispatchEvent` or `on:customEvent`.
+*   **Event Delegation:** Be aware of it, but usually, it's an internal Svelte detail. If the user is doing manual event dispatching or complex `stopPropagation`, highlight the implications.
+*   **Multiple Handlers:** Svelte 4 allowed multiple `on:click` directives. Svelte 5 (like HTML) only allows one attribute of a given name. If multiple actions need to occur, they should be called from a single handler function:
+    ```svelte
+    <button onclick={(e) => { handlerOne(e); handlerTwo(e); }}>Execute Both</button>
+    ```
+*   **Forwarding Events:** To forward a DOM event from an element within a component to the component's consumer, define a callback prop (e.g., `onclick`) and assign it to the element's event attribute (`<button onclick={props.onclick}>`).

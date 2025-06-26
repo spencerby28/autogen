@@ -1,0 +1,165 @@
+---
+description: Desc: Details $props for receiving, typing, defaulting, and locally overriding component properties. When: Pull whenever the agent is generating or analyzing a component that consumes data or callbacks from its parent.
+globs: 
+alwaysApply: false
+---
+# Component Properties with $props
+
+The `$props` rune is Svelte 5's mechanism for a component to receive properties (props) from its parent.
+
+## Purpose
+
+To define the inputs a component accepts, allowing data to be passed from a parent component to a child component.
+
+## Syntax
+
+Props are typically destructured from the result of `$props()`.
+
+```javascript
+// Inside MyComponent.svelte
+<script lang="ts">
+	let { prop1, prop2 = 'defaultValue', ...restProps } = $props();
+	// `prop1` is required (or will be undefined if not passed)
+	// `prop2` has a default value if not passed or passed as undefined
+	// `restProps` will contain all other props passed to the component
+</script>
+```
+
+-   `$props` is a rune, not a regular function. It doesn't need to be imported.
+-   It must be used as a variable declaration initializer at the top level of a component's instance `<script>`.
+
+## Usage & Examples
+
+**Parent Component (`App.svelte`):**
+```svelte
+<!--- file: App.svelte --->
+<script lang="ts">
+	import MyComponent from './MyComponent.svelte';
+	let dynamicName = $state("World");
+</script>
+
+<MyComponent prop1={42} userName={dynamicName} class="my-custom-class" data-id="123" />
+<MyComponent prop1={100} /> <!-- prop2 will use its default, userName will be undefined -->
+```
+
+**Child Component (`MyComponent.svelte`):**
+```svelte
+<!--- file: MyComponent.svelte --->
+<script lang="ts">
+	// Destructuring $props()
+	let {
+		prop1,
+		prop2 = 'default value for prop2', // Fallback value
+		userName,
+		class: className, // Renaming 'class' prop to 'className'
+		...otherProps // Capturing rest props
+	} = $props();
+
+	// You can also get all props as a single object, though less common
+	// let allProps = $props();
+</script>
+
+<div class={className}>
+	<p>Prop 1: {prop1}</p>
+	<p>Prop 2: {prop2}</p>
+	<p>User Name: {userName || 'Guest'}</p>
+	<p>Other props:</p>
+	<ul>
+		{#each Object.entries(otherProps) as [key, value]}
+			<li>{key}: {String(value)}</li>
+		{/each}
+	</ul>
+</div>
+```
+
+## Key Concepts
+
+### Fallback Values
+Use standard JavaScript destructuring default values.
+```javascript
+let { message = 'Hello!' } = $props();
+```
+-   The fallback is used if the parent does not pass the prop or passes `undefined`.
+-   Fallback values are **not** turned into reactive state proxies (unless they are themselves `$state` objects passed in).
+
+### Renaming Props
+Use standard JavaScript destructuring renaming. This is essential for props that are JavaScript keywords (like `class`) or invalid identifiers.
+```javascript
+let { class: cssClass, 'data-test-id': testId } = $props();
+```
+
+### Rest Props (`...rest`)
+Capture all props not explicitly destructured using the rest property syntax.
+```javascript
+let { knownProp1, knownProp2, ...rest } = $props();
+// `rest` contains all other props, useful for forwarding to a child element/component
+// e.g., <input {...rest} />
+```
+
+### Updating Props (from Parent) & Overriding Props (in Child)
+-   When a parent component changes a prop value passed to a child, the child's reference to that prop updates automatically.
+-   A child component can temporarily **reassign** a prop value locally. This is useful for ephemeral state or optimistic UI. The prop will revert to the parent-supplied value if the parent re-sends it or if other dependencies cause a re-render related to that prop.
+
+```svelte
+<!--- file: Child.svelte --->
+<script lang="ts">
+	let { count } = $props(); // `count` comes from parent
+</script>
+
+<p>Parent Count (updates if parent changes): {count}</p>
+<button onclick={() => count++}>Increment Child's View of Count (local override): {count}</button>
+```
+-   **Important:** You should **not mutate** props that are objects or arrays directly in the child *unless* they are explicitly marked as `$bindable` (see `runes/rune-bindable.md`).
+    *   Mutating a non-bindable prop object passed from the parent (if it's a reactive `$state` proxy from the parent) **will** affect the parent's state but Svelte will issue an `ownership_invalid_mutation` warning because the child is modifying state it doesn't "own."
+    *   Mutating a regular (non-proxy) object prop or a fallback object has no reactive effect on the parent.
+
+### Type Safety
+Annotate props using TypeScript or JSDoc.
+**TypeScript:**
+```svelte
+<script lang="ts">
+	interface MyProps {
+		name: string;
+		age?: number; // Optional prop
+	}
+	let { name, age }: MyProps = $props();
+</script>
+```
+**JSDoc:**
+```svelte
+<script>
+	/** @type {{ name: string, age?: number }} */
+	let { name, age } = $props();
+</script>
+```
+-   Svelte provides `svelte/elements` for native DOM element attribute types (e.g., `HTMLButtonAttributes`).
+
+### `$props.id()`
+-   Added in Svelte 5.20.0.
+-   `const uniqueId = $props.id();`
+-   Generates an ID unique to the component instance, consistent between server and client (for hydration).
+-   Useful for linking elements via attributes like `for` and `aria-labelledby`.
+
+```svelte
+<script lang="ts">
+	const uid = $props.id();
+</script>
+<label for="{uid}-name">Name:</label>
+<input id="{uid}-name" type="text" />
+```
+
+### LLM Guidance
+
+*   **Receiving Data:** When a component needs to receive data from a parent, use `let { ... } = $props();`.
+*   **Defaults:** Encourage using default values in destructuring for optional props: `let { optionalProp = 'default' } = $props();`.
+*   **Renaming:** If a prop name clashes with a JS keyword (e.g., `class`), instruct the LLM to use renaming: `let { class: className } = $props();`.
+*   **Rest Props:** For forwarding attributes (common in wrapper components), use rest props: `let { specificProp, ...rest } = $props();` and then spread `rest` onto an element: `<div {...rest}>`.
+*   **Type Safety:**
+    *   If TypeScript is context, always generate type annotations for `$props()`: `interface Props { ... } let { ... }: Props = $props();`.
+    *   Refer to `svelte/elements` for typing props that correspond to HTML attributes.
+*   **Mutability Warning:**
+    *   Emphasize that child components should generally treat props as read-only.
+    *   Local reassignment of a prop variable is okay for temporary overrides.
+    *   Mutating object/array props directly in the child is discouraged unless the prop is `$bindable`. If it happens with a reactive proxy from parent, warn about `ownership_invalid_mutation`.
+*   **`$props.id()`:** For generating unique IDs within a component instance for accessibility attributes (like `for`, `aria-labelledby`), use `$props.id()`.
+*   **Avoid `export let`:** In Svelte 5 runes mode, `export let` is for legacy components. `$props()` is the standard.

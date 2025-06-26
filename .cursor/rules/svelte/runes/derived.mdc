@@ -1,0 +1,186 @@
+---
+description: Desc: Shows how $derived computes read‑only values from reactive sources without side effects. When: Pull whenever the agent needs a computed value that stays in sync with one or more $state/$props dependencies.
+globs: 
+alwaysApply: false
+---
+# Derived State with $derived
+
+The `$derived` rune in Svelte 5 allows you to create reactive values that are computed from other reactive state (created with `$state` or other `$derived` values). When the underlying state changes, the derived value automatically recomputes.
+
+## Purpose
+
+To create values that depend on other reactive state, without manually managing updates. `$derived` ensures that these computations are efficient and only re-run when necessary.
+
+## Syntax
+
+**Short-form (expression):**
+```javascript
+let derivedValue = $derived(expression);
+```
+
+**Long-form (function with `$derived.by`):**
+```javascript
+let derivedValue = $derived.by(() => {
+	// ... complex logic ...
+	return computedValue;
+});
+```
+
+-   `$derived` and `$derived.by` are runes, not regular functions. They don't need to be imported.
+-   Used as an initializer for a `let` or `const` variable.
+
+## Usage & Examples
+
+**Basic Derived Value:**
+
+```svelte
+<script lang="ts">
+	let count = $state(0);
+	let doubled = $derived(count * 2); // Recomputes when count changes
+	let message = $derived(`Count is ${count}, doubled is ${doubled}.`);
+	function increment() {
+		count++;
+	}
+</script>
+
+<button onclick={increment}>Increment</button>
+<p>{message}</p>
+```
+**LLM Note:** Without `$derived`, `doubled` would only be calculated once at component initialization.
+
+**Using `$derived.by` for Complex Logic:**
+When the derivation logic is too complex for a single expression, use `$derived.by` with a function.
+
+```svelte
+<script lang="ts">
+	let items = $state([
+		{ name: 'Apple', price: 1, quantity: $state(2) },
+		{ name: 'Banana', price: 0.5, quantity: $state(3) }
+	]);
+
+	// Calculate total price
+	let totalPrice = $derived.by(() => {
+		let total = 0;
+		for (const item of items) {
+			total += item.price * item.quantity;
+		}
+		return total.toFixed(2);
+	});
+
+	function addQuantity(index: number) {
+		items[index].quantity++;
+	}
+</script>
+
+<p>Total Price: ${totalPrice}</p>
+{#each items as item, i}
+	<div>
+		{item.name}: ${item.price} x {item.quantity}
+		<button onclick={() => addQuantity(i)}>Add Qty</button>
+	</div>
+{/each}
+```
+**Equivalence:** `$derived(expression)` is essentially a shorthand for `$derived.by(() => expression)`.
+
+## Key Concepts
+
+### Dependencies
+-   Any reactive state (`$state`, other `$derived`, `$props`) read **synchronously** inside the `$derived(...)` expression or `$derived.by(...)` function becomes a dependency.
+-   When a dependency changes, the derived value is marked as "dirty". It will be recalculated the next time it's read.
+-   To exclude a reactive value from being a dependency, use `untrack()` from `svelte`. (Rarely needed).
+
+### Side Effects
+-   The expression/function inside `$derived` **should be free of side effects**.
+-   Svelte disallows state changes (e.g., `count++` or assigning to a `$state` variable) directly inside a derived expression.
+
+### Overriding Derived Values (Optimistic UI)
+-   `$derived` values (if declared with `let`) can be temporarily reassigned. This is useful for optimistic UI updates.
+-   The derived value will revert to its computed value when its dependencies change, unless overridden again.
+
+```svelte
+<script lang="ts">
+	let serverLikes = $state(10); // Comes from a prop or API
+	let displayLikes = $derived(serverLikes);
+
+	async function likePost() {
+		const originalLikes = displayLikes;
+		displayLikes++; // Optimistic update
+
+		try {
+			// await api.likePost();
+			// serverLikes will eventually update from API response,
+			// and displayLikes will re-derive from serverLikes.
+			// For demo, let's assume serverLikes is updated externally after a delay.
+			await new Promise(r => setTimeout(r, 500));
+			serverLikes++; // Simulate server update
+		} catch (e) {
+			displayLikes = originalLikes; // Rollback on error
+		}
+	}
+</script>
+
+<button onclick={likePost}>Like ({displayLikes})</button>
+```
+
+### Deriveds and Reactivity of Objects/Arrays
+-   Unlike `$state`, `$derived` does **not** convert its returned objects/arrays into deeply reactive proxies. It returns the value as-is.
+-   If a `$derived` expression returns an object/array that originated from a `$state` (and is thus already a proxy), mutations to that derived value will affect the original `$state` source.
+
+```svelte
+<script lang="ts">
+	let items = $state([{ id: 1, name: 'First', done: $state(false) }]);
+	let selectedItem = $derived(items[0]); // selectedItem is a reactive proxy from items
+
+	function toggleSelected() {
+		if (selectedItem) {
+			selectedItem.done = !selectedItem.done; // This mutates items[0].done
+		}
+	}
+</script>
+
+{#if selectedItem}
+	<p>Selected: {selectedItem.name} - Done: {selectedItem.done}</p>
+	<button onclick={toggleSelected}>Toggle Selected Item</button>
+{/if}
+<p>Original Item Done State: {items[0]?.done}</p>
+```
+
+### Update Propagation (Push-Pull Reactivity)
+-   Svelte uses push-pull reactivity.
+    -   **Push:** When a `$state` variable changes, all its direct and indirect dependents (derived values, effects) are immediately notified and marked as dirty.
+    -   **Pull:** Derived values are only re-evaluated when they are actually read (e.g., in the template or another derived/effect).
+-   If a derived value recomputes to a value referentially identical to its previous value, downstream updates depending on it are skipped.
+
+```svelte
+<script lang="ts">
+	let count = $state(0);
+	// `isLarge` only changes its boolean value when count crosses 10.
+	// The <p> below will only re-render when `isLarge` actually changes from true to false or vice-versa.
+	let isLarge = $derived(count > 10);
+</script>
+
+<button onclick={() => count++}>Count: {count}</button>
+<p>Is count large? {isLarge}</p>
+```
+
+### Classes
+`$derived` can mark class fields.
+```javascript
+// my-derived-class.svelte.ts
+class UserProfile {
+    firstName = $state('Jane');
+    lastName = $state('Doe');
+    fullName = $derived(`${this.firstName} ${this.lastName}`);
+}
+```
+
+### LLM Guidance
+
+*   **Use for Computed Values:** Whenever a value needs to be calculated based on one or more `$state` or `$props` variables, `$derived` is the correct rune.
+*   **Purity:** Emphasize that `$derived` expressions/functions should be pure (no side effects). Do not generate code that modifies `$state` variables inside a `$derived` block.
+*   **`$derived.by`:** For multi-line computations or logic involving loops/conditionals to compute a value, use `$derived.by(() => { ... });`.
+*   **No Manual Updates:** The LLM should not try to manually update derived values based on dependency changes; this is `$derived`'s job.
+*   **Optimistic UI:** If optimistic UI is needed, declare the `$derived` value with `let` and show how it can be temporarily overridden, while explaining it will snap back to the computed value if dependencies change.
+*   **Object/Array Reactivity:** Clarify that `$derived` itself doesn't make its return value reactive if it wasn't already. If it returns a reactive proxy (from `$state`), then mutations are possible and will affect the source.
+*   **Read-Only Preference:** Generally, declare derived values with `const` unless optimistic UI or other intentional overriding is required.
+*   **Avoid `$effect` for Derivations:** If the goal is to compute a new value based on existing state, `$derived` is always preferred over using `$effect` to set another `$state` variable. (See "When not to use `$effect`" in `rune-effect.md`).

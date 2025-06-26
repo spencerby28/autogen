@@ -145,16 +145,3 @@ node build
 
 ---
 
-## Contributing
-
-1. Fork & clone the repo.
-2. Create a new branch (`feat/my-feature`).
-3. Follow the coding standards enforced by **Prettier**/**ESLint** (implicit in
-   the Vite plugin chain).
-4. Submit a PR ‑ GitHub Actions will run checks automatically.
-
----
-
-## License
-
-MIT © 2025 — Your Name Here

@@ -1,275 +1,160 @@
-# Product Group Editor
+# Product Group – Assembly Workflow Platform
 
-A modern SvelteKit application for managing product groups with Firestore, Atlantis, and Hyper API integrations. This replaces legacy Vue components with smaller, more reusable Svelte views.
+A **SvelteKit + TypeScript** application for orchestrating "combo" / product-group assemblies, analysing intersections, and running automated build workflows.
+
+---
 
 ## Features
 
-- **Firestore Integration**: Real-time storage and synchronization of product group data
-- **Atlantis API**: Part family import and coordinate system (CSYS) data fetching
-- **Hyper API**: Cover item tree data integration
-- **Modern UI**: Built with SvelteKit and Tailwind CSS
-- **Real-time Updates**: Live synchronization of changes across sessions
-- **Modular Components**: Reusable components for parameters, configurations, and editing
+- ⚡ **Modern Front-End** – Svelte 5 runes, Tailwind CSS, Lucide icons.
+- 🗄️ **Typed Data Layer** – Drizzle ORM on PostgreSQL (via `docker-compose`).
+- 🔐 **Auth & Storage** – Firebase client SDK (email / OAuth), Firestore, Storage.
+- ☁️ **API Gateway** – File-based endpoints under `src/routes/api/*` for external
+  services (Atlantis, Hyper, Postgres, Bob, etc.).
+- 📈 **Observability** – Sentry error & performance monitoring baked in.
+- 🧪 **Testing** – Vitest + Testing-Library for unit & component tests.
 
-## Architecture
+---
 
-### Data Flow
-
-1. **Page Load**: Fetch product groups from Firestore
-2. **Part Family Import**: Import parameters from Atlantis API
-3. **Configuration Management**: Create and manage product configurations
-4. **CSYS Data**: Fetch coordinate systems via Atlantis API button
-5. **Cover Items**: Optional integration with Hyper API for item trees
-
-### Key Components
-
-- `ProductGroupEditor.svelte`: Main editor component
-- `ParameterEditor.svelte`: Parameter management
-- `ConfigurationEditor.svelte`: Configuration editing with datum display
-- Firebase/API services for data management
-
-## Setup
-
-### Prerequisites
-
-- Node.js 18+
-- Firebase project with Firestore enabled
-- JWT tokens for Atlantis and Hyper APIs
-
-### Installation
-
-1. **Clone and install dependencies**:
+## Quick Start
 
 ```bash
+# 1. Clone & install
 npm install
+
+# 2. Spin up local Postgres & Drizzle Studio
+npm run db:start     # docker-compose up
+
+# 3. Generate / apply DB migrations (optional)
+npm run db:push       # or: npm run db:migrate
+npm run db:studio     # browse schema locally
+
+# 4. Seed example projects (optional)
+npm run db:seed-projects
+
+# 5. Launch the dev server
+npm run dev           # http://localhost:5173
 ```
 
-2. **Configure environment variables**:
+> **Tip** : The first launch may ask for Firebase credentials; see the next
+> section on environment variables.
 
-```bash
-cp env.example .env
+---
+
+## Environment Variables
+
+Create a `.env` (or `.env.local`) in the project root:
+
+```dotenv
+# PostgreSQL
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/product_group
+
+# Firebase (copied from your Firebase console)
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
+
+# Sentry (optional)
+SENTRY_DSN=
 ```
 
-Edit `.env` with your Firebase configuration:
+---
 
-```env
-VITE_FIREBASE_API_KEY=your-firebase-api-key
-VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=your-project-id
-VITE_FIREBASE_STORAGE_BUCKET=your-project.appspot.com
-VITE_FIREBASE_MESSAGING_SENDER_ID=123456789
-VITE_FIREBASE_APP_ID=your-app-id
-VITE_ENVIRONMENT=development
+## npm Scripts
+
+| Script             | Purpose                                 |
+| ------------------ | --------------------------------------- |
+| `dev`              | Start Vite dev server                   |
+| `build`            | Production build                        |
+| `preview`          | Preview production build locally        |
+| `check`            | Type-check + Svelte-check               |
+| `check:watch`      | Same as `check` but in watch mode       |
+| `test`             | Run Vitest suite                        |
+| `db:start`         | Launch Postgres via Docker Compose      |
+| `db:push`          | Sync Drizzle migrations to the database |
+| `db:migrate`       | Apply pending migrations                |
+| `db:studio`        | Open Drizzle Studio UI                  |
+| `db:seed-projects` | Seed sample data                        |
+
+---
+
+## Directory Structure (partial)
+
+```text
+src/
+├─ app.html              # SvelteKit entry
+├─ hooks.{client,server}.ts
+├─ lib/
+│  ├─ components/        # Re-usable UI pieces
+│  ├─ server/db/         # Drizzle schema & seed scripts
+│  ├─ services/          # External API wrappers
+│  └─ stores/            # Svelte stores (auth, env, projects…)
+├─ routes/
+│  ├─ +layout.svelte     # Root layout
+│  ├─ +page.svelte       # Landing page
+│  └─ api/               # REST-style endpoints
+└─ static/               # Public assets
 ```
 
-3. **Start development server**:
-
-```bash
-npm run dev
-```
-
-4. **Open application**:
-   Navigate to `http://localhost:5173`
-
-## Usage
-
-### Creating Product Groups
-
-1. **Add Changespace**: Enter a changespace ID on the home page
-2. **Create Product Group**: Click "New Product Group" for any changespace
-3. **Basic Setup**: Fill in description, system, and prefix fields
-4. **Import Data**: Use part family ID (e.g., "033146/00") to import parameters
-
-### Managing Parameters
-
-- **Auto-import**: Parameters are created automatically from part family data
-- **Manual editing**: Add/remove parameter values as needed
-- **Descriptions**: Edit parameter descriptions inline
-
-### Configuration Management
-
-- **Auto-creation**: Configurations are generated from imported part family tables
-- **Parameter Values**: Select values from dropdowns or enter custom values
-- **Naming**: Edit configuration names inline
-
-### API Integration
-
-- **Fetch Cover Items**: Loads item tree data from Hyper API
-- **Fetch Atlantis CSYS Data**: Retrieves coordinate systems and validates engineering data
-- **Real-time Sync**: All changes are automatically saved to Firestore
-
-## API Configuration
-
-### Environment-based URLs
-
-The application automatically selects API endpoints based on `VITE_ENVIRONMENT`:
-
-**Development**:
-
-- Atlantis: `https://atlantis-dev.cover-api.com`
-- Hyper: `https://coveros.buildcover.dev`
-
-**Production**:
-
-- Atlantis: `https://atlantis-prod.cover-api.com`
-- Hyper: `https://coveros.buildcover.com`
-
-### Authentication
-
-JWT tokens are required for API access. Set tokens via:
-
-```javascript
-import { setJwtToken } from "$lib/services/api.js";
-setJwtToken("your-jwt-token");
-```
-
-## Data Structure
-
-### Firestore Document Path
-
-```
-changespaces/{changespaceid}/datatypes/productGroup/{filename}
-```
-
-### Product Group Schema
-
-```typescript
-interface ProductGroup {
-  description?: string;
-  system: string; // Required for CSYS API
-  prefix: string; // Required for CSYS API
-  importedFrom?: string[]; // Part family references
-  parameters: Record<string, Parameter>;
-  configurations: Record<string, Configuration>;
-}
-```
-
-### Parameter Schema
-
-```typescript
-interface Parameter {
-  values: string[]; // Available parameter values
-  description: string; // Human-readable description
-  nxParameterName: string; // NX system parameter name
-}
-```
-
-### Configuration Schema
-
-```typescript
-interface Configuration {
-  properties: {
-    itemId: string; // Part ID
-    revision: string; // Part revision
-    configName: string; // Configuration name
-    name: string; // Display name
-  };
-  configuration: Record<string, string>; // Parameter values
-  derived?: {
-    datum?: DatumData; // CSYS coordinate system data
-  };
-}
-```
+---
 
 ## API Endpoints
 
-### Atlantis API
+SvelteKit file-based routing automatically exposes endpoints. Examples:
 
-**Part Families**:
+| Method | Route Pattern             | Description                 |
+| ------ | ------------------------- | --------------------------- |
+| `GET`  | `/api/projects`           | List projects               |
+| `POST` | `/api/projects`           | Create project              |
+| `ALL`  | `/api/atlantis/[...path]` | Proxy to Atlantis service   |
+| `ALL`  | `/api/hyper/[...path]`    | Proxy to Hyper service      |
+| `ALL`  | `/api/postgres/[...path]` | Raw SQL access (restricted) |
 
-```http
-POST /part-families
-{
-  "objects": [{ "itemId": "033146", "revision": "00" }]
-}
-```
+_(See `src/routes/api/_` for full details.)\*
 
-**Datum CSYS**:
+---
 
-```http
-POST /datum-csys
-{
-  "objects": [{ "itemId": "033146", "revision": "00" }],
-  "system": "ENGINE_SYSTEM",
-  "prefix": "ENG"
-}
-```
-
-### Hyper API
-
-**Cover Item Trees**:
-
-```http
-POST /cover-items/trees
-[{
-  "itemId": "033146",
-  "revision": "00",
-  "quantity": 1,
-  "releaseType": "Locked"
-}]
-```
-
-## Development
-
-### Building
+## Testing
 
 ```bash
-npm run build
+npm run test           # Vitest (headless)
 ```
 
-### Type Checking
+Component tests live in `src/lib/**/__tests__/` and follow Testing-Library
+conventions.
 
-```bash
-npm run check
-```
-
-### Database
-
-```bash
-npm run db:start  # Start PostgreSQL
-npm run db:push   # Push schema changes
-```
+---
 
 ## Deployment
 
-The application is configured for Node.js deployment with the `@sveltejs/adapter-node` adapter.
+This repo ships with:
 
-1. **Build for production**:
+- `docker-compose.yml` – spins up Postgres locally.
+- SvelteKit **adapter-node** for server-side rendering on any Node-compatible
+  host (Railway, Fly.io, Render, etc.).
+
+Produce a production build and start the standalone server:
 
 ```bash
 npm run build
-```
-
-2. **Start production server**:
-
-```bash
 node build
 ```
 
-## Security Considerations
+---
 
-- Firebase security rules should restrict document access
-- JWT tokens should be securely managed
-- Input validation on all user inputs
-- API rate limiting should be implemented
-- Error messages should not expose sensitive information
+## Contributing
 
-## Performance Optimization
+1. Fork & clone the repo.
+2. Create a new branch (`feat/my-feature`).
+3. Follow the coding standards enforced by **Prettier**/**ESLint** (implicit in
+   the Vite plugin chain).
+4. Submit a PR ‑ GitHub Actions will run checks automatically.
 
-- API response caching to avoid duplicate requests
-- Real-time Firestore subscriptions for live updates
-- Lazy loading of cover item trees
-- Optimistic updates for better UX
-- Request deduplication with cache keys
+---
 
-## Migration from Vue
+## License
 
-This SvelteKit application provides:
-
-- **Smaller bundle size** compared to Vue equivalent
-- **Better performance** with Svelte's compile-time optimizations
-- **Simpler state management** with Svelte stores and reactivity
-- **Improved developer experience** with TypeScript integration
-- **Modular components** for better reusability
-
-The component structure mirrors the original Vue implementation while leveraging Svelte's advantages for a more maintainable codebase.
+MIT © 2025 — Your Name Here

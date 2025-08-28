@@ -5,15 +5,13 @@
     projects as projectsStore,
     filteredProjects,
   } from "$lib/stores/projects";
-  import ProjectFilters from "$lib/components/projects/ProjectFilters.svelte";
-  import ProjectCards from "$lib/components/projects/ProjectCards.svelte";
-  import ProjectTable from "$lib/components/projects/ProjectTable.svelte";
+  import ProjectCard from "$lib/components/projects/ProjectCard.svelte";
   import ProjectModal from "$lib/components/projects/ProjectModal.svelte";
   import { onMount } from "svelte";
   import { page } from "$app/stores";
 
   let { data } = $props();
-  const { projects: allProjects, filters, error } = data;
+  const { projects: allProjects, filters, error, projectPlans } = data;
 
   // Initialise global store once
   onMount(() => {
@@ -61,11 +59,17 @@
 </script>
 
 <div class="container mx-auto p-6">
-  <div class="mb-8">
+  <div class="mb-8 flex justify-between items-center">
     <div>
-      <h1 class="text-3xl font-cover  text-gray-900 mb-2">Projects</h1>
-      <p class="text-gray-600"></p>
+      <h1 class="text-3xl font-cover text-gray-900 mb-2">Projects</h1>
+      <p class="text-gray-600">Manage and track your project portfolio</p>
     </div>
+    <button
+      class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+      on:click={openCreateModal}
+    >
+      New Project
+    </button>
   </div>
 
   {#if error}
@@ -76,27 +80,14 @@
     </div>
   {/if}
 
-  <!-- <ProjectFilters
-    search={(filters.currentSearch ?? "") as string}
-    currentStatus={(filters.currentStatus ?? "") as string}
-    currentAssignee={(filters.currentAssignee ?? "") as string}
-    currentSortBy={filters.currentSortBy}
-    currentSortOrder={filters.currentSortOrder as "asc" | "desc"}
-    statuses={statusOptions}
-    assignees={assigneeOptions}
-    on:updateFilters={(e) => updateFilters(e.detail)}
-  /> -->
-  <ProjectCards projects={$filteredProjects} />
-
-  <!-- <ProjectTable
-    projects={$filteredProjects}
-    on:edit={(e) => openEditModal(e.detail)}
-  /> -->
-
-  <div class="mt-4 text-sm text-gray-600">
-    Showing {$filteredProjects.length} project{$filteredProjects.length !== 1
-      ? "s"
-      : ""}
+  <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+    {#each $filteredProjects as project}
+      <ProjectCard {project} on:edit={(e) => openEditModal(e.detail)} />
+    {:else}
+      <div class="col-span-full text-center text-gray-500 py-12">
+        No projects found
+      </div>
+    {/each}
   </div>
 </div>
 
@@ -106,6 +97,7 @@
   project={selectedProject}
   {statusOptions}
   {assigneeOptions}
+  {projectPlans}
   on:close={closeModal}
   on:saved={() => {
     closeModal();

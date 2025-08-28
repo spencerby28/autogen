@@ -2,7 +2,10 @@
   import { goto } from "$app/navigation";
   import type { Project } from "$lib/types/project";
   import { toast } from "svelte-sonner";
+  import { getStatusBadgeClass } from "$lib/utils/project";
+  import { createEventDispatcher } from "svelte";
 
+  const dispatch = createEventDispatcher();
   let { project }: { project: Project } = $props();
 
   // Construct image and Work3 link once per card
@@ -12,7 +15,8 @@
   )}/right.show%3Dverify`;
 
   let imageError = $state(false);
-  let showToast = $state(false);
+  let showMenu = $state(false);
+  let menuPosition = $state({ x: 0, y: 0 });
 
   function handleImageError() {
     imageError = true;
@@ -24,9 +28,27 @@
     );
   }
 
+  function handleContextMenu(event: MouseEvent) {
+    event.preventDefault();
+    menuPosition = { x: event.clientX, y: event.clientY };
+    showMenu = true;
+  }
+
+  function handleMenuClick(event: Event) {
+    event.stopPropagation();
+    showMenu = !showMenu;
+  }
+
+  function handleEditClick(event: Event) {
+    event.stopPropagation();
+    showMenu = false;
+    dispatch("edit", project);
+  }
+
   async function copyTcId(event: Event) {
     event.stopPropagation();
     if (!project.tcId) return;
+    showMenu = false;
 
     try {
       await navigator.clipboard.writeText(project.tcId);
@@ -35,89 +57,118 @@
       console.error("Failed to copy TC ID:", err);
     }
   }
+
+  // Close menu when clicking outside
+  function handleClickOutside(event: MouseEvent) {
+    if (showMenu) {
+      showMenu = false;
+    }
+  }
 </script>
 
-<div
-  class="bg-white rounded-lg shadow hover:shadow-lg transition-shadow overflow-hidden flex flex-col cursor-pointer"
-  on:click={handleCardClick}
->
-  <!-- Image + Project ID overlay -->
-  <div class="relative">
-    <img
-      src={imageError ? "/images/cover.png" : imageSrc}
-      alt={project.name}
-      class="w-full aspect-square object-cover select-none"
-      loading="lazy"
-      on:error={handleImageError}
-    />
-    <div
-      class="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/20 via-black/10 to-transparent flex items-end"
-    >
-      <h2
-        class="text-white text-2xl sm:text-3xl font-cover font-semibold leading-none drop-shadow-lg"
-        style="text-shadow: 2px 2px 4px rgba(0,0,0,0.8);"
-      >
-        {project.projectId.toUpperCase()}
-      </h2>
-    </div>
-  </div>
+<svelte:window on:click={handleClickOutside} />
 
-  <!-- Details -->
-  <div class="p-4 flex-1 flex flex-col justify-between gap-3">
-    <div class="flex flex-col gap-2">
+<div
+  class="bg-white rounded-lg shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden cursor-pointer relative group"
+  on:click={handleCardClick}
+  on:contextmenu={handleContextMenu}
+>
+  <div class="p-4 flex justify-between items-start gap-4">
+    <div class="flex-1 flex flex-col gap-3">
+      <!-- Header with Project ID -->
+      <div class="flex items-start justify-between">
+        <h2 class="text-2xl sm:text-3xl font-cover font-semibold text-gray-900">
+          {project.projectId.toUpperCase()}
+        </h2>
+        <button
+          class="p-1.5 hover:bg-gray-100 rounded-full transition-colors opacity-0 group-hover:opacity-100"
+          on:click={handleMenuClick}
+        >
+          <svg
+            class="w-5 h-5 text-gray-500"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+          >
+            <path
+              d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Status -->
+      <span
+        class="self-start px-2 py-1 text-xs font-semibold rounded-full {getStatusBadgeClass(
+          project.status
+        )}">{project.status}</span
+      >
+
+      <!-- Project Name Link -->
       <a
         href={work3Link}
         target="_blank"
         rel="noopener noreferrer"
-        class="inline-flex items-center self-start px-3 py-1 rounded-md text-xs font-cover bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors"
+        class="inline-flex items-center self-start px-3 py-1.5 rounded-md text-sm font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
         on:click|stopPropagation
       >
+        <svg
+          class="w-4 h-4 mr-1.5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+          />
+        </svg>
         {project.name}
       </a>
+    </div>
 
-      {#if project.tcId}
-        <button
-          on:click={copyTcId}
-          class="inline-flex items-center self-start px-2 py-1 rounded text-xs text-gray-600 hover:bg-gray-100 transition-colors"
-          title="Click to copy TC ID"
-        >
-          TC {project.tcId}
-        </button>
-      {/if}
+    <!-- Small Image Preview -->
+    <div class="w-24 h-24 flex-shrink-0 overflow-hidden rounded-md">
+      <img
+        src={imageError ? "/images/cover.png" : imageSrc}
+        alt={project.name}
+        class="w-full h-full object-cover"
+        loading="lazy"
+        on:error={handleImageError}
+      />
     </div>
   </div>
+
+  <!-- Context Menu -->
+  {#if showMenu}
+    <div
+      class="absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 z-50"
+      style="top: {menuPosition.y}px; left: {menuPosition.x}px"
+    >
+      <div class="py-1" role="menu">
+        <button
+          class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+          on:click={handleEditClick}
+        >
+          Edit Project
+        </button>
+        {#if project.tcId}
+          <button
+            class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+            on:click={copyTcId}
+          >
+            Copy TC ID
+          </button>
+        {/if}
+      </div>
+    </div>
+  {/if}
 </div>
 
-<!-- Toast notification -->
-{#if showToast}
-  <div
-    class="fixed bottom-4 right-4 bg-green-500 text-white px-4 py-2 rounded-md shadow-lg z-50 animate-fade-in"
-  >
-    TC ID copied to clipboard!
-  </div>
-{/if}
-
 <style>
-  /* Utility for multi-line clamp until tailwind plugin available */
-  .line-clamp-2 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .animate-fade-in {
-    animation: fade-in 0.3s ease-out;
+  /* Ensure menu is above other content */
+  :global(.context-menu) {
+    z-index: 50;
   }
 </style>

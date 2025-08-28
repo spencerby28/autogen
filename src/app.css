@@ -141,3 +141,10 @@
   src: url("/fonts/cover-serif.otf") format("opentype");
 }
 
+@font-face {
+  font-family: "Cover Tech";
+  font-style: normal;
+  font-weight: 200 700;
+  font-display: swap;
+  src: url("/fonts/berkeley.woff2") format("woff2");
+}

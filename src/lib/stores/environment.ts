@@ -19,7 +19,7 @@ export const environmentConfigs: Record<Environment, EnvironmentConfig> = {
     postgresApi: "http://localhost:5600",
     atlantisApi: "http://localhost:5601",
     hyperApi: "http://localhost:5602",
-    bobApi: "http://localhost:5603",
+    bobApi: "http://localhost:21520",
     description: "Local development servers",
     available: false, // Will be checked dynamically
   },

@@ -95,22 +95,24 @@
 {:else}
   <!-- Main application layout for authenticated users -->
   <div class="min-h-screen flex flex-col">
-    <!-- Navigation Header -->
-    <header class="bg-white sticky top-0 z-10 opacity-80">
-      <div class="flex items-center justify-between h-16 px-4 w-full">
-        <div class="flex justify-center w-full">
-          <h1 class="text-xl font-semibold">
-            <a href="/projects">
-              <Logo size={32} />
-            </a>
-          </h1>
+    <!-- Navigation Header (hidden on viewer and playground pages) -->
+    {#if !$page.url.pathname.startsWith("/viewer") && !$page.url.pathname.startsWith("/playground")}
+      <header class="bg-white sticky top-0 z-10 opacity-80">
+        <div class="flex items-center justify-between h-16 px-4 w-full">
+          <div class="flex justify-center w-full">
+            <h1 class="text-xl font-semibold">
+              <a href="/projects">
+                <Logo size={32} />
+              </a>
+            </h1>
+          </div>
+          <div class="flex items-center space-x-4">
+            <CommandBox projects={data.projects} />
+            <ServiceEnvOverrides />
+          </div>
         </div>
-        <div class="flex items-center space-x-4">
-          <CommandBox projects={data.projects} />
-          <ServiceEnvOverrides />
-        </div>
-      </div>
-    </header>
+      </header>
+    {/if}
 
     <!-- Main content area -->
     <main

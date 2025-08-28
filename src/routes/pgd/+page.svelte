@@ -7,6 +7,7 @@
   import { toast } from "svelte-sonner";
   import OperationModal from "$lib/components/pgd/OperationModal.svelte";
   import RunSelector from "$lib/components/pgd/RunSelector.svelte";
+  import ProjectPlanSelector from "$lib/components/pgd/ProjectPlanSelector.svelte";
   import type {
     ProductGroupsApiResponse,
     RunApiResponse,
@@ -19,6 +20,8 @@
   import { page } from "$app/stores";
   import type { PageData } from "./$types";
   import Kitchen from "$lib/components/pgd/Kitchen.svelte";
+  import ComboAssemblyBuilder from "$lib/components/pgd/ComboAssemblyBuilder.svelte";
+  import { buildFinalTransform } from "$lib/assembly";
 
   // Get data from page load
   let { data }: { data: PageData } = $props();
@@ -60,6 +63,51 @@
   const currentProject = derived([projectIdParam], ([$projectIdParam]) => {
     if (!$projectIdParam) return null;
     return allProjects.find((p) => p.projectId === $projectIdParam) || null;
+  });
+
+  // Add template project state and Template Mode toggle
+  const templateProject = writable<import("$lib/types").TemplateProject | null>(
+    null
+  );
+  const templateMode = writable<boolean>(false);
+
+  async function fetchTemplateProject() {
+    try {
+      const project = get(currentProject);
+      if (!project?.projectId) {
+        templateProject.set(null);
+        return;
+      }
+      const resp = await fetch("/api/template-projects");
+      const list = await resp.json();
+      const matches = (Array.isArray(list) ? list : []).filter(
+        (t: any) =>
+          t.projectId === project.projectId &&
+          Array.isArray(t.generatedAssemblies) &&
+          t.generatedAssemblies.length > 0
+      );
+      if (matches.length > 0) {
+        matches.sort(
+          (a: any, b: any) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        templateProject.set(matches[0]);
+        const viewParam = get(page).url.searchParams.get("view");
+        if (viewParam === "template") templateMode.set(true);
+      } else {
+        templateProject.set(null);
+      }
+    } catch (err) {
+      console.error("[TemplateProject] load failed", err);
+      templateProject.set(null);
+    }
+  }
+
+  // If Template Mode is enabled, collapse the product groups table to show the builder view
+  $effect(() => {
+    if ($templateMode) {
+      showProductGroupsTable.set(false);
+    }
   });
 
   // Store for tracking usage counts
@@ -288,6 +336,18 @@
   const showBuildModal = writable(false);
   const buildModalItems = writable<ModalOperationItem[]>([]);
   const buildingProductGroup = writable<string | null>(null);
+  // NEW: optional send-into-template controls for build modal
+  const allowSendIntoAssembly = writable<boolean>(false);
+  const templateTargetInfoForModal = writable<{
+    name?: string;
+    teamcenterID?: string;
+    revision?: string;
+  } | null>(null);
+
+  // NEW: template assembly content viewing
+  const showTemplateContentModal = writable<boolean>(false);
+  const templateContentData = writable<any>(null);
+  const loadingTemplateContent = writable<boolean>(false);
 
   // Add new stores for fetch modal
   const showFetchModal = writable(false);
@@ -296,6 +356,11 @@
 
   // Store run revisions
   const runRevisions = writable<any[]>([]);
+
+  // Add new store for project plans
+  const projectPlans = writable<any[]>([]);
+  const selectedProjectPlanId = writable<string | null>(null);
+  const overrideRunId = writable<string | null>(null);
 
   // Add new store for no run data modal
   const showNoRunDataModal = writable(false);
@@ -347,7 +412,57 @@
         fetchRunRevisions(),
         fetchCsysData(),
         fetchAssemblies(),
-      ]).finally(() => loading.set(false));
+        fetchProjectPlans(),
+        fetchTemplateProject(),
+      ])
+        .then(() => {
+          const plans = get(projectPlans);
+          if (plans && plans.length > 0) {
+            // Try to auto-sync project plan with current project
+            let targetPlanId = null;
+            const currentProj = get(currentProject);
+
+            if (currentProj?.projectId) {
+              // Try to find a matching project plan by various patterns
+              const projectId = currentProj.projectId.toLowerCase();
+
+              // Look for exact match first
+              let matchingPlan = plans.find(
+                (p) => p.id.toLowerCase() === projectId
+              );
+
+              // If no exact match, try without suffix (e.g., "446-a" -> "446")
+              if (!matchingPlan) {
+                const baseProjectId = projectId.split("-")[0];
+                matchingPlan = plans.find(
+                  (p) => p.id.toLowerCase() === baseProjectId
+                );
+              }
+
+              // If still no match, try with "CS" prefix (e.g., "446" -> "CS446")
+              if (!matchingPlan) {
+                const baseProjectId = projectId.split("-")[0];
+                matchingPlan = plans.find(
+                  (p) => p.id.toLowerCase() === `cs${baseProjectId}`
+                );
+              }
+
+              if (matchingPlan) {
+                targetPlanId = matchingPlan.id;
+              }
+            }
+
+            // Fallback to first plan if no match found
+            if (!targetPlanId) {
+              targetPlanId = plans[0].id;
+            }
+
+            selectedProjectPlanId.set(targetPlanId);
+          } else {
+            selectedRunIdStore.set(null);
+          }
+        })
+        .finally(() => loading.set(false));
     }
   });
 
@@ -392,6 +507,20 @@
       runData.set(null);
       fetchRunContent(id);
       localStorage.setItem("pgd_selected_run_id", id);
+    }
+  });
+
+  // Watch for project plan changes
+  selectedProjectPlanId.subscribe((id) => {
+    if (id) {
+      const plan = get(projectPlans).find((p) => p.id === id);
+      if (plan && plan.runId) {
+        selectedRunIdStore.set(plan.runId);
+      } else {
+        selectedRunIdStore.set(null);
+      }
+    } else {
+      selectedRunIdStore.set(null);
     }
   });
 
@@ -544,6 +673,48 @@
     }
   }
 
+  // Fetch project plans
+  async function fetchProjectPlans() {
+    try {
+      const result = await CoverApi.Postgres.$revs_file_content({
+        params: { datatype: "projectPlan" },
+      });
+      if (result.error) {
+        error.set(result.error);
+        projectPlans.set([]);
+      } else {
+        const plans = Object.entries(result.data.datatypes.projectPlan).map(
+          ([key, value]: [string, any]) => {
+            // Safely extract runId from buildings object (not array!)
+            const buildings = value?.content?.buildings || {};
+
+            // Find the first building that has a run with runId
+            let runId = null;
+            for (const buildingKey in buildings) {
+              const building = buildings[buildingKey];
+              if (building?.run?.runId) {
+                runId = building.run.runId;
+                break;
+              }
+            }
+
+            return {
+              id: key,
+              name: key,
+              runId,
+            };
+          }
+        );
+        projectPlans.set(plans);
+        error.set(null);
+      }
+    } catch (err) {
+      error.set(err instanceof Error ? err.message : "Unknown error");
+      projectPlans.set([]);
+      console.error("[Project Plans] Error:", err);
+    }
+  }
+
   // Modify fetchRunRevisions to populate revisions and set default
   async function fetchRunRevisions() {
     try {
@@ -555,16 +726,6 @@
       // Check if we have valid data with revisions
       if (!result.error && result.data?.data && result.data.data.length > 0) {
         runRevisions.set(result.data.data);
-
-        // Determine default selection (latest)
-        const latest = [...result.data.data].reduce(
-          (acc: any, r: any) =>
-            !acc || r.revisionNumber > acc.revisionNumber ? r : acc,
-          null
-        );
-
-        // Always display the most recent revision on page load
-        selectedRunIdStore.set(latest?.content?.runId || null);
       } else {
         // No run data found - show modal
         showNoRunDataModal.set(true);
@@ -735,6 +896,8 @@
       fetchRunRevisions(),
       fetchCsysData(),
       fetchAssemblies(),
+      fetchProjectPlans(),
+      fetchTemplateProject(),
     ]);
 
     // Initialise missing-CSYS filter based on URL or project context
@@ -815,10 +978,15 @@
       };
     }
 
-    // If no exact match, look for any revision of this item
-    const futureRevision = $csysData.find(
-      (entry: any) => entry.itemId === itemId
-    );
+    // If no exact match, look for the most recent revision of this item
+    const futureRevision = $csysData
+      .filter((entry: any) => entry.itemId === itemId)
+      .sort((a: any, b: any) => {
+        // Sort by revision number (descending) to get most recent
+        const revA = parseInt(a.revision || "0", 10);
+        const revB = parseInt(b.revision || "0", 10);
+        return revB - revA;
+      })[0];
     if (futureRevision) {
       if (futureRevision.finalized) {
         return {
@@ -841,6 +1009,123 @@
     return { status: "no-data", label: "NO CSYS" };
   }
 
+  // Helper function to check if product group is part of a combo assembly
+  function isProductGroupPartOfCombo(groupData: any): boolean {
+    return Boolean(groupData?.content?.comboAssembly);
+  }
+
+  // Mapping from comboAssembly key to canonical assembly name (mirrors ComboAssemblyBuilder)
+  const comboAssemblyMap: Record<string, string> = {
+    ACElectricalCombo: "AC ELECTRICAL COMBO ASM",
+    HVACCondensateCombo: "HVAC CONDENSATE COMBO ASM",
+    HVACDuctCombo: "HVAC DUCT COMBO ASM",
+    HVACRefrigerantCombo: "HVAC REFRIGERANT COMBO ASM",
+    bathCombo: "BATH COMBO ASM",
+    ceilingCombo: "CEILING COMBO ASM",
+    closetCombo: "CLOSET COMBO ASM",
+    deckCombo: "DECK COMBO ASM",
+    facadeCombo: "FACADE COMBO ASM",
+    finishFloorCombo: "FINISH FLOOR COMBO ASM",
+    fireSprinklerCombo: "FIRE SPRINKLER COMBO ASM",
+    fndAdapterCombo: "FDN ADAPTER COMBO ASM",
+    foundationCombo: "FOUNDATION COMBO ASM",
+    hSystemGroundCombo: "HSYSTEM GROUND COMBO ASM",
+    hSystemRoofCombo: "HSYSTEM ROOF COMBO ASM",
+    interiorFenestrationCombo: "FENESTRATION INTERIOR COMBO ASM",
+    kitchenCombo: "KITCHEN COMBO ASM",
+    mechClosetCombo: "MECH CLOSET COMBO ASM",
+    mechDeckCombo: "MECH DECK COMBO ASM",
+    roofCombo: "ROOFING COMBO ASM",
+    siteUtilitiesCombo: "SITE UTILITIES COMBO ASM",
+    supplyPlumbingCombo: "SUPPLY PLUMBING COMBO ASM",
+    unplacedItemsCombo: "UNPLACED ITEMS COMBO ASM",
+    vSystemExteriorCombo: "VSYSTEM EXTERIOR COMBO ASM",
+    vSystemInteriorCombo: "VSYSTEM INTERIOR COMBO ASM",
+    wallTileCombo: "WALL TILE COMBO ASM",
+    wastePlumbingCombo: "WASTE PLUMBING COMBO ASM",
+  };
+
+  function resolveComboAssemblyName(
+    comboKey?: string,
+    providedName?: string
+  ): string {
+    if (comboKey && comboAssemblyMap[comboKey])
+      return comboAssemblyMap[comboKey];
+    if (providedName) return providedName;
+    return comboKey || "Unknown Combo";
+  }
+
+  function findTemplateComboAssemblyForGroup(groupData: any) {
+    const comboKey = groupData?.content?.comboAssembly;
+    const comboName = groupData?.content?.comboAssemblyName;
+    const targetName = resolveComboAssemblyName(comboKey, comboName);
+    const tpl = get(templateProject);
+
+    console.log("[DEBUG] Finding template combo assembly:", {
+      comboKey,
+      comboName,
+      targetName,
+      hasTemplateProject: !!tpl,
+      hasGeneratedAssemblies: !!tpl?.generatedAssemblies,
+      assemblyCount: tpl?.generatedAssemblies?.length || 0,
+      assemblyNames: tpl?.generatedAssemblies?.map((a) => a.name) || [],
+    });
+
+    if (!tpl?.generatedAssemblies) return null;
+    return (
+      tpl.generatedAssemblies.find(
+        (a: any) =>
+          a.type === "combo" &&
+          (a.name === targetName || a.name.startsWith(`${targetName},`))
+      ) || null
+    );
+  }
+
+  // Function to view template assembly contents
+  async function handleViewTemplateAssembly(groupData: any) {
+    const target = findTemplateComboAssemblyForGroup(groupData);
+    if (!target?.teamcenterID) {
+      toast.error("No template assembly found for this product group");
+      return;
+    }
+
+    try {
+      loadingTemplateContent.set(true);
+
+      // Fetch assembly structure from Atlantis API
+      const response = await fetch(
+        `/api/atlantis/assembly-structure?itemId=${target.teamcenterID}&revision=${target.revision || "00"}`
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          `Failed to fetch assembly structure: ${response.status} ${response.statusText}`
+        );
+      }
+
+      const data = await response.json();
+
+      if (!data.success) {
+        throw new Error(data.error || "Failed to fetch assembly structure");
+      }
+
+      templateContentData.set({
+        target,
+        structure: data.data,
+        fetchedAt: new Date().toISOString(),
+      });
+
+      showTemplateContentModal.set(true);
+    } catch (error) {
+      console.error("Failed to fetch template assembly content:", error);
+      toast.error(
+        `Failed to fetch template assembly: ${error instanceof Error ? error.message : String(error)}`
+      );
+    } finally {
+      loadingTemplateContent.set(false);
+    }
+  }
+
   // Modify build assembly function
   async function handleBuildAssembly(groupName: string, groupData: any) {
     try {
@@ -861,7 +1146,15 @@
           const pgRevision = extractRevisionFromKey(configId);
 
           // Prefer revision stored in CSYS (if any) so placement matrix matches
-          const csysEntry = $csysData?.find((e: any) => e.itemId === itemId);
+          // Get the most recent CSYS entry for this item ID
+          const csysEntry = $csysData
+            ?.filter((e: any) => e.itemId === itemId)
+            .sort((a: any, b: any) => {
+              // Sort by revision number (descending) to get most recent
+              const revA = parseInt(a.revision || "0", 10);
+              const revB = parseInt(b.revision || "0", 10);
+              return revB - revA;
+            })[0];
           const effectiveRevision: string = csysEntry?.revision ?? pgRevision;
 
           // If we picked the CSYS revision, disable auto-increment so we actually
@@ -901,6 +1194,38 @@
         return;
       }
 
+      // If this PG belongs to a combo, enable optional send-into-template in modal
+      console.log("[DEBUG] Checking combo assembly for:", groupName, {
+        isPartOfCombo: isProductGroupPartOfCombo(groupData),
+        comboAssembly: groupData?.content?.comboAssembly,
+        comboAssemblyName: groupData?.content?.comboAssemblyName,
+      });
+
+      if (isProductGroupPartOfCombo(groupData)) {
+        const target = findTemplateComboAssemblyForGroup(groupData);
+        console.log("[DEBUG] Template target found:", target);
+
+        if (target?.teamcenterID) {
+          allowSendIntoAssembly.set(true);
+          templateTargetInfoForModal.set({
+            name: target.name,
+            teamcenterID: target.teamcenterID,
+            revision: target.revision,
+          });
+          console.log("[DEBUG] Enabled send into assembly option");
+        } else {
+          allowSendIntoAssembly.set(false);
+          templateTargetInfoForModal.set(null);
+          console.log(
+            "[DEBUG] No template target found - disabled send into assembly"
+          );
+        }
+      } else {
+        allowSendIntoAssembly.set(false);
+        templateTargetInfoForModal.set(null);
+        console.log("[DEBUG] Not part of combo - disabled send into assembly");
+      }
+
       buildModalItems.set(items);
       buildingProductGroup.set(groupName);
       showBuildModal.set(true);
@@ -914,7 +1239,11 @@
 
   // Add new function to handle modal confirmation
   async function handleBuildConfirm(
-    event: CustomEvent<{ items: Array<any>; notes: string }>
+    event: CustomEvent<{
+      items: Array<any>;
+      notes: string;
+      sendIntoAssembly?: boolean;
+    }>
   ) {
     const groupName = $buildingProductGroup;
     if (!groupName) return;
@@ -933,6 +1262,162 @@
             : item.newRevision || item.currentRevision,
         ])
       );
+
+      // If requested, insert directly into template assembly using full CSYS transforms
+      if (event.detail.sendIntoAssembly) {
+        const targetInfo = get(templateTargetInfoForModal);
+        if (!targetInfo?.teamcenterID) {
+          toast.error("No template target found for this product group");
+          return;
+        }
+
+        // Build PGD map for transforms
+        const pgMap: Record<string, any> = {};
+        (csysEntriesRaw as any[]).forEach((e: any) => {
+          if (e?.itemId && e?.revision && e?.data) {
+            pgMap[`${e.itemId}:${e.revision}`] = e.data;
+          }
+        });
+
+        // Collect parts for this product group using EXACT same logic as buildAndSendAssembly
+        const parts: Array<{
+          itemId: string;
+          revision: string;
+          xform: number[];
+        }> = [];
+
+        console.log(
+          `[PATCH] Processing ${outputs.length} outputs for product group: ${groupName}`
+        );
+
+        for (const output of outputs as any[]) {
+          // Get product group data - prefer root level, fallback to properties
+          const productGroup =
+            output.productGroup || output.properties?.productGroup;
+
+          // Only include items belonging to the chosen product-group filename
+          if (productGroup?.filename !== groupName) {
+            continue;
+          }
+
+          // ------------------------------------------------------------------
+          // Derive itemId / revision – favour the reliable itemRevision string
+          // ------------------------------------------------------------------
+
+          let itemId: string | undefined;
+          let revision: string | undefined;
+
+          // 1) Attempt to parse `itemRevision` (e.g. "009494\02" or "009494:02")
+          const itemRevision = productGroup?.itemRevision;
+          if (itemRevision) {
+            console.log("Parsing itemRevision:", itemRevision);
+            const match = itemRevision.match(/^(\d+)[:\\](\d+)$/);
+            if (match) {
+              itemId = match[1];
+              revision = match[2];
+              console.log(
+                "Parsed from itemRevision - itemId:",
+                itemId,
+                "revision:",
+                revision
+              );
+            } else {
+              console.warn("Could not parse itemRevision:", itemRevision);
+            }
+          }
+
+          // 2) Fallbacks if parse failed
+          if (!itemId) {
+            itemId = output.itemId || productGroup?.itemId;
+          }
+          if (!revision) {
+            revision = output.revision || productGroup?.revision;
+          }
+
+          console.log(
+            "Resolved identifiers - itemId:",
+            itemId,
+            "revision:",
+            revision
+          );
+
+          // Check if we have a custom revision for this item
+          const customRevision = revisionMap.get(itemId ?? "");
+          if (customRevision) {
+            console.log(
+              `Using custom revision for ${itemId}: ${customRevision}`
+            );
+            revision = customRevision;
+          }
+
+          // Guard against unresolved identifiers
+          if (!itemId || !revision) {
+            console.warn("Skipping output - missing itemId/revision:", output);
+            continue;
+          }
+
+          const xform = buildFinalTransform(
+            output as any,
+            itemId,
+            revision,
+            pgMap
+          );
+          if (!xform) continue;
+
+          console.table({
+            itemId,
+            revision,
+            rotation: output.rotation ?? output.properties?.rotation ?? 0,
+            hasPg: `${itemId}:${revision}` in pgMap,
+            usedAltKey:
+              `${itemId}:${String(Number(revision) + 1).padStart(2, "0")}` in
+                pgMap && !(`${itemId}:${revision}` in pgMap),
+            geometryType: output.geometry?.type,
+            xform_sample: `[${xform[0].toFixed(1)}, ${xform[1].toFixed(
+              1
+            )}, ${xform[3].toFixed(1)}, ${xform[4].toFixed(1)}, ${xform[5].toFixed(
+              1
+            )}, ${xform[7].toFixed(1)}...]`,
+          });
+
+          parts.push({ itemId, revision, xform });
+        }
+
+        if (parts.length === 0) {
+          toast.error("No parts available to insert for this product group");
+          return;
+        }
+
+        console.log(
+          `[PATCH] Inserting ${parts.length} parts into template assembly ${targetInfo.teamcenterID} (${targetInfo.name})`
+        );
+        console.log("[PATCH] Parts to insert:", parts);
+
+        const patchPayload = {
+          assemblyItemId: targetInfo.teamcenterID,
+          assemblyRevision: targetInfo.revision ?? "00",
+          parts,
+        };
+
+        console.log(
+          "[PATCH] Full payload:",
+          JSON.stringify(patchPayload, null, 2)
+        );
+
+        const patchResp = await CoverApi.Atlantis.assembly({
+          body: patchPayload,
+        });
+
+        if (patchResp.error) {
+          throw new Error(patchResp.error);
+        }
+
+        toast.success(
+          `Successfully inserted ${parts.length} parts into ${targetInfo.name} (TC: ${targetInfo.teamcenterID})`
+        );
+        await fetchAssemblies();
+        return;
+      }
 
       const resp = await buildAndSendAssembly(
         groupName,
@@ -963,6 +1448,8 @@
       buildingAssembly.update((state) => ({ ...state, [groupName]: false }));
       showBuildModal.set(false);
       buildingProductGroup.set(null);
+      allowSendIntoAssembly.set(false);
+      templateTargetInfoForModal.set(null);
     }
   }
 
@@ -1248,6 +1735,13 @@
       history.replaceState(null, "", url.toString());
       return next;
     });
+  }
+
+  function handleOverrideRunId() {
+    const runId = get(overrideRunId);
+    if (runId) {
+      selectedRunIdStore.set(runId);
+    }
   }
 
   // Add function to delete an assembly record
@@ -1543,9 +2037,46 @@
           <RunSelector
             revisions={$runRevisions}
             selectedRunId={$selectedRunIdStore}
-            on:change={(e) => selectedRunIdStore.set(e.detail.runId)}
+            on:change={(e) => {
+              selectedRunIdStore.set(e.detail.runId);
+              selectedProjectPlanId.set(null);
+            }}
           />
         </div>
+        <!-- Project Plan Selector -->
+        <div class="flex items-center space-x-2">
+          <ProjectPlanSelector
+            plans={$projectPlans}
+            selectedPlanId={$selectedProjectPlanId}
+            on:change={(e) => selectedProjectPlanId.set(e.detail.planId)}
+          />
+        </div>
+        {#if $templateProject}
+          <button
+            class="inline-flex items-center px-3 py-1 rounded-md text-xs font-cover {$templateMode
+              ? 'bg-purple-100 text-purple-800'
+              : 'bg-gray-100 text-gray-700'} hover:bg-opacity-80 transition-colors"
+            on:click={() => templateMode.update((v) => !v)}
+            title="Toggle Template Mode (build by combo assembly)"
+          >
+            {$templateMode ? "Template Mode" : "PG Mode"}
+          </button>
+        {/if}
+      </div>
+      <!-- Override Run ID -->
+      <div class="flex items-center space-x-2 mt-4">
+        <input
+          type="text"
+          bind:value={$overrideRunId}
+          placeholder="Override Run ID"
+          class="block w-full rounded-md border-gray-300 pl-3 pr-10 focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+        />
+        <button
+          on:click={handleOverrideRunId}
+          class="px-3 py-1 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors"
+        >
+          Go
+        </button>
       </div>
     </div>
   </div>
@@ -1939,40 +2470,132 @@
                     {/if}
                   </td>
                   <td class="px-4 py-4 whitespace-nowrap text-center">
-                    <button
-                      class="inline-flex items-center px-2.5 py-1.5 border border-gray-300 shadow-sm text-xs font-medium rounded text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                      disabled={$buildingAssembly[name]}
-                      on:click={(e) => {
-                        e.stopPropagation();
-                        handleBuildAssembly(name, data);
-                      }}
-                    >
-                      {#if $buildingAssembly[name]}
-                        <svg
-                          class="animate-spin -ml-1 mr-2 h-4 w-4 text-gray-700"
-                          xmlns="http://www.w3.org/2000/svg"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                        >
-                          <circle
-                            class="opacity-25"
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            stroke-width="4"
-                          ></circle>
-                          <path
-                            class="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                          ></path>
-                        </svg>
-                        Building...
-                      {:else}
-                        Build
-                      {/if}
-                    </button>
+                    {#if isProductGroupPartOfCombo(data)}
+                      <div class="flex flex-col items-center gap-1">
+                        <div class="flex gap-1">
+                          <button
+                            class="inline-flex items-center px-2.5 py-1.5 border border-gray-300 shadow-sm text-xs font-medium rounded text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                            disabled={$buildingAssembly[name]}
+                            on:click={(e) => {
+                              e.stopPropagation();
+                              handleBuildAssembly(name, data);
+                            }}
+                          >
+                            {#if $buildingAssembly[name]}
+                              <svg
+                                class="animate-spin -ml-1 mr-2 h-4 w-4 text-gray-700"
+                                xmlns="http://www.w3.org/2000/svg"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                              >
+                                <circle
+                                  class="opacity-25"
+                                  cx="12"
+                                  cy="12"
+                                  r="10"
+                                  stroke="currentColor"
+                                  stroke-width="4"
+                                ></circle>
+                                <path
+                                  class="opacity-75"
+                                  fill="currentColor"
+                                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                ></path>
+                              </svg>
+                              Processing...
+                            {:else}
+                              Send / Build
+                            {/if}
+                          </button>
+                          <button
+                            class="inline-flex items-center px-2 py-1.5 border border-purple-300 shadow-sm text-xs font-medium rounded text-purple-700 bg-purple-50 hover:bg-purple-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                            disabled={$loadingTemplateContent}
+                            title="View what's currently in the template assembly"
+                            on:click={(e) => {
+                              e.stopPropagation();
+                              handleViewTemplateAssembly(data);
+                            }}
+                          >
+                            {#if $loadingTemplateContent}
+                              <svg
+                                class="animate-spin h-3 w-3"
+                                xmlns="http://www.w3.org/2000/svg"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                              >
+                                <circle
+                                  class="opacity-25"
+                                  cx="12"
+                                  cy="12"
+                                  r="10"
+                                  stroke="currentColor"
+                                  stroke-width="4"
+                                ></circle>
+                                <path
+                                  class="opacity-75"
+                                  fill="currentColor"
+                                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                ></path>
+                              </svg>
+                            {:else}
+                              <svg
+                                class="h-3 w-3"
+                                fill="currentColor"
+                                viewBox="0 0 20 20"
+                              >
+                                <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
+                                <path
+                                  fill-rule="evenodd"
+                                  d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z"
+                                  clip-rule="evenodd"
+                                />
+                              </svg>
+                            {/if}
+                          </button>
+                        </div>
+                        <span class="text-[10px] text-gray-500 mt-1">
+                          {resolveComboAssemblyName(
+                            data.content.comboAssembly,
+                            data.content.comboAssemblyName
+                          )}
+                        </span>
+                      </div>
+                    {:else}
+                      <button
+                        class="inline-flex items-center px-2.5 py-1.5 border border-gray-300 shadow-sm text-xs font-medium rounded text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={$buildingAssembly[name]}
+                        on:click={(e) => {
+                          e.stopPropagation();
+                          handleBuildAssembly(name, data);
+                        }}
+                      >
+                        {#if $buildingAssembly[name]}
+                          <svg
+                            class="animate-spin -ml-1 mr-2 h-4 w-4 text-gray-700"
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle
+                              class="opacity-25"
+                              cx="12"
+                              cy="12"
+                              r="10"
+                              stroke="currentColor"
+                              stroke-width="4"
+                            ></circle>
+                            <path
+                              class="opacity-75"
+                              fill="currentColor"
+                              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                            ></path>
+                          </svg>
+                          Building...
+                        {:else}
+                          Build
+                        {/if}
+                      </button>
+                    {/if}
                   </td>
                 </tr>
 
@@ -3179,6 +3802,14 @@
   <!-- Space for additional component when table is minimized -->
   {#if !$showProductGroupsTable || !$productGroupsData}
     <Kitchen runData={$runData} currentProject={$currentProject} />
+    <ComboAssemblyBuilder
+      productGroupsData={$productGroupsData}
+      runData={$runData}
+      currentProject={$currentProject}
+      configUsageCounts={$configUsageCounts}
+      csysData={$csysData || []}
+      templateProject={$templateProject}
+    />
   {/if}
 
   <!-- Add modal component -->
@@ -3191,10 +3822,14 @@
     loading={$buildingProductGroup !== null &&
       $buildingAssembly[$buildingProductGroup]}
     items={$buildModalItems}
+    allowSendIntoAssembly={$allowSendIntoAssembly}
+    templateTargetInfo={$templateTargetInfoForModal}
     on:confirm={handleBuildConfirm}
     on:cancel={() => {
       showBuildModal.set(false);
       buildingProductGroup.set(null);
+      allowSendIntoAssembly.set(false);
+      templateTargetInfoForModal.set(null);
     }}
   />
 
@@ -3293,6 +3928,171 @@
             on:click={() => showNoRunDataModal.set(false)}
           >
             OK
+          </button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  <!-- Template Assembly Content Modal -->
+  {#if $showTemplateContentModal && $templateContentData}
+    <div
+      class="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50"
+      on:click={() => showTemplateContentModal.set(false)}
+    >
+      <div
+        class="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden"
+        on:click|stopPropagation
+      >
+        <!-- Header -->
+        <div class="px-6 py-4 border-b border-gray-200">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-medium text-gray-900">
+                Template Assembly Contents
+              </h3>
+              <p class="text-sm text-gray-600 mt-1">
+                {$templateContentData.target.name} (TC: {$templateContentData
+                  .target.teamcenterID})
+              </p>
+            </div>
+            <button
+              class="text-gray-400 hover:text-gray-600"
+              on:click={() => showTemplateContentModal.set(false)}
+            >
+              <svg
+                class="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Content -->
+        <div class="px-6 py-4 overflow-y-auto max-h-[calc(90vh-140px)]">
+          {#if $templateContentData.structure && $templateContentData.structure.parts}
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <h4 class="font-medium text-gray-900">Assembly Parts</h4>
+                <span class="text-sm text-gray-500">
+                  {$templateContentData.structure.parts.length} parts
+                </span>
+              </div>
+
+              {#if $templateContentData.structure.parts.length === 0}
+                <div class="text-center py-8 text-gray-500">
+                  <svg
+                    class="mx-auto h-12 w-12 text-gray-400"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+                    />
+                  </svg>
+                  <p class="mt-2">This template assembly is empty</p>
+                  <p class="text-xs">No parts have been added yet</p>
+                </div>
+              {:else}
+                <div class="bg-gray-50 rounded-lg overflow-hidden">
+                  <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-100">
+                      <tr>
+                        <th
+                          class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                        >
+                          Item ID
+                        </th>
+                        <th
+                          class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                        >
+                          Revision
+                        </th>
+                        <th
+                          class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                        >
+                          Name
+                        </th>
+                        <th
+                          class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                        >
+                          Quantity
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                      {#each $templateContentData.structure.parts as part, i}
+                        <tr class={i % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                          <td
+                            class="px-4 py-3 text-sm font-medium text-gray-900"
+                          >
+                            {part.itemId || part.item_id || "N/A"}
+                          </td>
+                          <td class="px-4 py-3 text-sm text-gray-500">
+                            {part.revision || part.rev || "N/A"}
+                          </td>
+                          <td class="px-4 py-3 text-sm text-gray-900">
+                            {part.name ||
+                              part.displayName ||
+                              part.item_name ||
+                              "Unknown"}
+                          </td>
+                          <td class="px-4 py-3 text-sm text-gray-500">
+                            {part.quantity || part.count || 1}
+                          </td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                </div>
+              {/if}
+            </div>
+          {:else}
+            <div class="text-center py-8 text-gray-500">
+              <svg
+                class="mx-auto h-12 w-12 text-gray-400"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+              <p class="mt-2">Unable to load assembly structure</p>
+              <p class="text-xs">The assembly data could not be retrieved</p>
+            </div>
+          {/if}
+        </div>
+
+        <!-- Footer -->
+        <div
+          class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-between items-center"
+        >
+          <span class="text-xs text-gray-500">
+            Fetched: {new Date($templateContentData.fetchedAt).toLocaleString()}
+          </span>
+          <button
+            class="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500"
+            on:click={() => showTemplateContentModal.set(false)}
+          >
+            Close
           </button>
         </div>
       </div>

@@ -2,15 +2,20 @@ import { sentrySvelteKit } from "@sentry/sveltekit";
 import tailwindcss from "@tailwindcss/vite";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { defineConfig } from "vite";
-import Inspect from 'vite-plugin-inspect';
+import Inspect from "vite-plugin-inspect";
 
 export default defineConfig({
-  plugins: [sentrySvelteKit({
-    sourceMapsUploadOptions: {
-      org: "cover-technologies-inc",
-      project: "autogen-oh"
-    }
-  }), tailwindcss(), sveltekit(), Inspect()],
+  plugins: [
+    sentrySvelteKit({
+      sourceMapsUploadOptions: {
+        org: "cover-technologies-inc",
+        project: "autogen-oh",
+      },
+    }),
+    tailwindcss(),
+    sveltekit(),
+    Inspect(),
+  ],
 
   server: {
     proxy: {

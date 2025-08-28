@@ -1,9 +1,20 @@
 import type { PageServerLoad } from "./$types";
+import { CoverApi } from "$lib/services/cover-api";
 
 export const load: PageServerLoad = async ({ url, parent }) => {
   try {
     // Get projects from layout data
     const { projects } = await parent();
+
+    // Fetch project plans
+    const projectPlansResult = await CoverApi.Postgres.$revs_file_content({
+      params: { datatype: "projectPlan" },
+    });
+
+    let projectPlans = [];
+    if (projectPlansResult.data?.datatypes?.projectPlan) {
+      projectPlans = Object.keys(projectPlansResult.data.datatypes.projectPlan);
+    }
 
     // Get query parameters for client-side filtering
     const status = url.searchParams.get("status");
@@ -18,6 +29,7 @@ export const load: PageServerLoad = async ({ url, parent }) => {
 
     return {
       projects,
+      projectPlans,
       filters: {
         statuses,
         assignees,

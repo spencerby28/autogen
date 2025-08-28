@@ -43,6 +43,18 @@
       >
         <span>Projects</span>
       </Command.Item>
+      <Command.Item
+        value="Template Builder"
+        onSelect={() => handleNavigation("/template-builder")}
+      >
+        <span>Template Builder</span>
+      </Command.Item>
+      <Command.Item
+        value="TC Generator"
+        onSelect={() => handleNavigation("/tc-generator")}
+      >
+        <span>TC Generator</span>
+      </Command.Item>
       <Command.Item value="Home" onSelect={() => handleNavigation("/")}>
         <span>Home</span>
       </Command.Item>

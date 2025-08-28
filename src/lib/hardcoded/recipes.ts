@@ -45,7 +45,7 @@ export const comboRecipes: ComboRecipe[] = [
       fenestrationHeaderAssembly: {
         productGroupName: "Fenestration Header Assembly",
       },
-    },
+    }
   },
   {
     recipeName: "Fenestration Exterior Fixed Assembly",
@@ -161,6 +161,33 @@ export const comboRecipes: ComboRecipe[] = [
       },
       lightFixture: {
         productGroupName: "Light Fixture Assembly",
+      },
+    },
+  },
+  {
+    recipeName: "interiorFenestration",
+    comboPartPrefix: "INTERIOR FEN ASM",
+    comboPartSuffix: "{swingDirection}, {bath}",
+    description: "Interior Fenestration with Swing Casing and Door Slab",
+    nameSubstitutions: {
+      swingDirection: {
+        left: "L",
+        right: "R",
+      },
+      bath: {
+        true: "BATH",
+        false: "",
+      },
+    },
+    parentProductGroup: "Fenestration Interior Swing Assembly",
+    productGroups: {
+      interiorSwingCasing: {
+        productGroupName: "Fenestration Interior Swing Casing",
+        productGroupPrefix: "ISC",
+      },
+      interiorSwingDoorSlab: {
+        productGroupName: "Fenestration Interior Swing Door Slab",
+        productGroupPrefix: "ISS",
       },
     },
   },

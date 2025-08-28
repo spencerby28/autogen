@@ -269,3 +269,80 @@ export interface ComboPartLookupResult {
   suggestedItemId?: string;
   confidence?: number; // 0-1 score for hash match quality
 }
+
+// Assembly Template Types
+export interface AssemblyDefinition {
+  name: string; // e.g., "AC ELECTRICAL COMBO ASM"
+  type: "combo" | "unit" | "overall"; // Assembly type
+  parent?: string; // Parent assembly name for hierarchy
+  templateSuffix?: string; // Optional suffix to append (e.g., "CS446")
+  children?: string[]; // Child assembly names
+  gridTemplateId?: string; // Optional grid template override
+}
+
+export interface AssemblyTemplate {
+  id: number;
+  templateId: string;
+  name: string;
+  description?: string;
+  assemblyDefinitions: AssemblyDefinition[];
+  gridTemplateId?: string;
+  hierarchyRules?: HierarchyRule[];
+  createdAt: string;
+  updatedAt: string;
+  active: boolean;
+  notes?: string;
+  tags?: string[];
+}
+
+export interface HierarchyRule {
+  parentType: string;
+  childTypes: string[];
+  nestingOrder?: number;
+}
+
+export interface GeneratedAssembly {
+  id: number; // Database ID
+  name: string;
+  teamcenterID: string;
+  revision: string;
+  type: "combo" | "unit" | "overall";
+  parentId?: number; // Reference to parent assembly
+  children?: number[]; // References to child assemblies
+  createdAt: string;
+}
+
+export interface TemplateProject {
+  id: number;
+  projectId: string;
+  templateId: string;
+  instanceName: string;
+  gridTemplateId: string;
+  projectPlanId?: string;
+  generatedAssemblies: GeneratedAssembly[];
+  creationStatus: "pending" | "in_progress" | "completed" | "failed";
+  creationProgress?: TemplateCreationProgress;
+  createdAt: string;
+  updatedAt: string;
+  notes?: string;
+}
+
+export interface TemplateCreationProgress {
+  currentStep: string;
+  totalSteps: number;
+  completedSteps: number;
+  errors?: string[];
+  warnings?: string[];
+  startTime: string;
+  estimatedCompletion?: string;
+}
+
+// Template creation request
+export interface CreateTemplateProjectRequest {
+  instanceName: string; // e.g., "CS446"
+  gridTemplateId: string;
+  templateId?: string; // Optional, defaults to standard template
+  projectId?: string; // Optional, will create if not provided
+  projectPlanId?: string; // Optional, for run-based filtering
+  notes?: string;
+}

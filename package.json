@@ -46,6 +46,7 @@
 		"@types/uuid": "^10.0.0",
 		"drizzle-orm": "^0.40.0",
 		"firebase": "^11.8.1",
+		"panzoom": "^9.4.3",
 		"postgres": "^3.4.5",
 		"svelte-sonner": "^1.0.3",
 		"uuid": "^11.1.0",

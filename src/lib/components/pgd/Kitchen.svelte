@@ -1020,7 +1020,9 @@
                           !Array.isArray(substitutions)
                         ) {
                           // Mapping substitution
-                          const mappedValue = substitutions[String(propValue)];
+                          const mappedValue = (
+                            substitutions as Record<string, any>
+                          )[String(propValue)];
                           if (mappedValue !== undefined) {
                             finalValue = String(mappedValue);
                             console.log(
@@ -1314,14 +1316,16 @@
               !Array.isArray(substitutions)
             ) {
               // It's a mapping object
-              const mappedValue = substitutions[String(actualValue)];
+              const mappedValue = (substitutions as Record<string, any>)[
+                String(actualValue)
+              ];
               if (mappedValue !== undefined) {
                 console.log(
                   `[NAMING] Substituting ${actualValue} -> ${mappedValue}`
                 );
                 value = prefix ? `${prefix}-${mappedValue}` : mappedValue;
                 console.log(`[NAMING] Final substituted value: ${value}`);
-              } else if (substitutions.useGridSize === true) {
+              } else if ((substitutions as any).useGridSize === true) {
                 // Dynamic grid-size conversion when explicit mapping not found
                 const mmVal =
                   typeof actualValue === "string"

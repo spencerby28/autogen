@@ -28,6 +28,15 @@
   // Add notes field
   export let notes: string = "";
 
+  // NEW: optional UI/behavior to send into an existing assembly (template)
+  export let allowSendIntoAssembly: boolean = false;
+  export let sendIntoAssembly: boolean = false;
+  export let templateTargetInfo: {
+    name?: string;
+    teamcenterID?: string;
+    revision?: string;
+  } | null = null;
+
   // Flag indicating the "Use for ALL" action has been executed
   let revisionAppliedAll = false;
 
@@ -44,7 +53,7 @@
 
   // Events
   const dispatch = createEventDispatcher<{
-    confirm: { items: typeof items; notes: string };
+    confirm: { items: typeof items; notes: string; sendIntoAssembly?: boolean };
     cancel: void;
   }>();
 
@@ -86,9 +95,9 @@
     revisionAppliedAll = true;
   }
 
-  // Handle confirm with items and notes
+  // Handle confirm with items, notes, and optional send flag
   const handleConfirm = () => {
-    dispatch("confirm", { items, notes });
+    dispatch("confirm", { items, notes, sendIntoAssembly });
   };
 
   // Handle cancel
@@ -136,8 +145,15 @@
     );
     if (exactMatch) return false;
 
-    // Check if there's any revision of this item
-    const anyRevision = csysData.find((entry) => entry.itemId === item.itemId);
+    // Check if there's any revision of this item (use most recent)
+    const anyRevision = csysData
+      .filter((entry) => entry.itemId === item.itemId)
+      .sort((a, b) => {
+        // Sort by revision number (descending) to get most recent
+        const revA = parseInt(a.revision || "0", 10);
+        const revB = parseInt(b.revision || "0", 10);
+        return revB - revA;
+      })[0];
     return !anyRevision;
   }
 
@@ -200,6 +216,32 @@
                 Showing {items.length} of {originalItems.length} items
               </span>
             {/if}
+          </div>
+        {/if}
+
+        {#if allowSendIntoAssembly && templateTargetInfo}
+          <div class="mt-3 p-3 bg-purple-50 border border-purple-200 rounded">
+            <label
+              class="inline-flex items-center gap-2 text-sm text-purple-900"
+            >
+              <input type="checkbox" bind:checked={sendIntoAssembly} />
+              <span>Send into template assembly</span>
+            </label>
+            <div class="mt-1 text-xs text-purple-800">
+              Target: <span class="font-medium"
+                >{templateTargetInfo.name || "Unknown"}</span
+              >
+              {#if templateTargetInfo.teamcenterID}
+                <span class="ml-2"
+                  >TC ID: <code>{templateTargetInfo.teamcenterID}</code></span
+                >
+              {/if}
+              {#if templateTargetInfo.revision}
+                <span class="ml-2"
+                  >Rev: <code>{templateTargetInfo.revision}</code></span
+                >
+              {/if}
+            </div>
           </div>
         {/if}
       </div>

@@ -66,6 +66,8 @@ export async function POST({ request }) {
         projectId: body.projectId,
         notes: body.notes,
         configurationHash: body.configurationHash,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       })
       .returning();
 
@@ -85,27 +87,18 @@ export async function DELETE({ request }: RequestEvent) {
       return json({ error: "Missing 'id' in request body" }, { status: 400 });
     }
 
-    // Get the current assembly
-    const [assembly] = await db
-      .select()
-      .from(assemblies)
-      .where(eq(assemblies.id, id));
+    const result = await db
+      .delete(assemblies)
+      .where(eq(assemblies.id, id))
+      .returning();
 
-    if (!assembly) {
+    if (result.length === 0) {
       return json({ error: "Assembly not found" }, { status: 404 });
     }
 
-    // Update the projectId to add -DEP suffix
-    await db
-      .update(assemblies)
-      .set({
-        projectId: `${assembly.projectId}-DEP`,
-      })
-      .where(eq(assemblies.id, id));
-
-    return json({ success: true });
+    return json({ success: true, data: result[0] });
   } catch (error) {
-    console.error("Error deprecating assembly:", error);
-    return json({ error: "Failed to deprecate assembly" }, { status: 500 });
+    console.error("Error deleting assembly:", error);
+    return json({ error: "Failed to delete assembly" }, { status: 500 });
   }
 }

@@ -16,4 +16,5 @@ export interface Project {
 
 export interface PageData {
   projects: Project[];
+  projectPlan: string | null;
 }

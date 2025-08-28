@@ -154,6 +154,9 @@ export async function PATCH({ request }: RequestEvent) {
       );
     }
 
+    // Don't allow changing createdAt
+    delete updates.createdAt;
+
     // Prepare update data
     const updateData = {
       ...updates,
@@ -187,7 +190,12 @@ export async function PATCH({ request }: RequestEvent) {
     });
   } catch (error) {
     console.error("Error updating project:", error);
-    return json({ error: "Failed to update project" }, { status: 500 });
+    const errorMessage =
+      error instanceof Error ? error.message : "An unknown error occurred";
+    return json(
+      { error: `Failed to update project: ${errorMessage}` },
+      { status: 500 }
+    );
   }
 }
 

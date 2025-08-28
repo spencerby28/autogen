@@ -6,9 +6,10 @@ import {
   varchar,
   boolean,
   text,
+  integer,
 } from "drizzle-orm/pg-core";
 
-export const csys = pgTable("Csys", {
+export const csys = pgTable("csys", {
   id: serial("id").primaryKey(),
   itemId: varchar("itemid", { length: 6 }),
   revision: varchar("revision", { length: 3 }),
@@ -18,7 +19,7 @@ export const csys = pgTable("Csys", {
   data: jsonb("data"),
 });
 
-export const assemblies = pgTable("Assemblies", {
+export const assemblies = pgTable("assemblies", {
   id: serial("id").primaryKey(),
   productGroup: varchar("product_group", { length: 200 }),
   projectId: varchar("project_id", { length: 50 }),
@@ -30,8 +31,6 @@ export const assemblies = pgTable("Assemblies", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   data: jsonb("data"),
 });
-
-
 
 // New table for combo parts with hash-based reuse
 export const comboParts = pgTable("combo_parts", {
@@ -57,7 +56,7 @@ export const comboParts = pgTable("combo_parts", {
 
   // Build metadata
   lastUsedAt: timestamp("last_used_at"),
-  usageCount: serial("usage_count"), // Track how often this combo is reused
+  usageCount: integer("usage_count").notNull().default(0), // Track how often this combo is reused
 
   // Standard fields
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -70,10 +69,11 @@ export const comboParts = pgTable("combo_parts", {
 });
 
 // New table for projects
-export const projects = pgTable("Projects", {
+export const projects = pgTable("projects", {
   id: serial("id").primaryKey(),
   projectId: varchar("project_id", { length: 50 }).notNull().unique(), // e.g., "446-a", "448"
   name: varchar("name", { length: 200 }).notNull(),
+  project_plan_id: varchar("project_plan_id", { length: 200 }),
   status: varchar("status", { length: 50 }).notNull().default("Not started"),
   assignee: varchar("assignee", { length: 200 }).notNull(),
   priority: serial("priority").notNull(),
@@ -82,4 +82,58 @@ export const projects = pgTable("Projects", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   notes: text("notes"),
   metadata: jsonb("metadata"), // For any additional flexible data
+});
+
+// New table for assembly templates
+export const assemblyTemplates = pgTable("assembly_templates", {
+  id: serial("id").primaryKey(),
+  templateId: varchar("template_id", { length: 50 }).notNull().unique(), // e.g., "standard-unit-v1"
+  name: varchar("name", { length: 200 }).notNull(),
+  description: varchar("description", { length: 1000 }),
+
+  // Template structure - defines what assemblies to create
+  assemblyDefinitions: jsonb("assembly_definitions").notNull(), // Array of assembly definitions
+
+  // Grid template integration
+  gridTemplateId: varchar("grid_template_id", { length: 100 }), // Reference to grid template
+
+  // Hierarchy rules
+  hierarchyRules: jsonb("hierarchy_rules"), // Rules for nesting assemblies
+
+  // Standard fields
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  active: boolean("active").notNull().default(true),
+
+  // Metadata
+  notes: text("notes"),
+  tags: jsonb("tags"), // Array of tags for categorization
+});
+
+// New table for template-based project instances
+export const templateProjects = pgTable("template_projects", {
+  id: serial("id").primaryKey(),
+  projectId: varchar("project_id", { length: 50 }).notNull(), // Reference to main projects table
+  templateId: varchar("template_id", { length: 50 }).notNull(), // Reference to assembly template
+
+  // Instance-specific data
+  instanceName: varchar("instance_name", { length: 200 }).notNull(), // e.g., "CS446"
+  gridTemplateId: varchar("grid_template_id", { length: 100 }).notNull(),
+  projectPlanId: varchar("project_plan_id", { length: 200 }), // Reference to project plan for run-based filtering
+
+  // Generated assembly tracking
+  generatedAssemblies: jsonb("generated_assemblies").notNull().default("[]"), // Array of created assembly IDs and TC IDs
+
+  // Status tracking
+  creationStatus: varchar("creation_status", { length: 50 })
+    .notNull()
+    .default("pending"), // pending, in_progress, completed, failed
+  creationProgress: jsonb("creation_progress"), // Detailed progress tracking
+
+  // Standard fields
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+
+  // Metadata
+  notes: text("notes"),
 });

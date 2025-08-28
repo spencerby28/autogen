@@ -22,20 +22,34 @@
   import Kitchen from "$lib/components/pgd/Kitchen.svelte";
   import ComboAssemblyBuilder from "$lib/components/pgd/ComboAssemblyBuilder.svelte";
   import { buildFinalTransform } from "$lib/assembly";
+  import {
+    baseProductGroupsData,
+    productGroupsData,
+    runData,
+    csysData,
+    assembliesData as sharedAssembliesData,
+    projectPlans as sharedProjectPlans,
+    selectedProjectPlanId as sharedSelectedProjectPlanId,
+    selectedRunIdStore as sharedSelectedRunIdStore,
+    usageCounts as sharedUsageCounts,
+    loading,
+    error,
+    currentProjectId,
+  } from "$lib/stores/project-data";
 
   // Get data from page load
   let { data }: { data: PageData } = $props();
-  const { projects: allProjects } = data;
+  const {
+    projects: allProjects,
+    planId: serverPlanId,
+    project: serverProjectId,
+  } = data;
 
-  // Create stores for state management
-  // Holds canonical product group data from API (never mutated after fetch)
-  const baseProductGroupsData = writable<ProductGroupsApiResponse | null>(null);
-  // Working copy that UI reads. Re-derived each time based on base + run overlay
-  const productGroupsData = writable<ProductGroupsApiResponse | null>(null);
-  const runData = writable<RunApiResponse | null>(null); // Holds run data from API for filtering
-  const csysData = writable<CsysEntry[] | null>(null); // Holds CSYS status data
-  const loading = writable<boolean>(true);
-  const error = writable<string | null>(null);
+  // Use shared stores but keep local aliases for backwards compatibility
+  const projectPlans = sharedProjectPlans;
+  const selectedProjectPlanId = sharedSelectedProjectPlanId;
+  const selectedRunIdStore = sharedSelectedRunIdStore;
+  const usageCounts = sharedUsageCounts;
   const expandedGroups = writable<Record<string, boolean>>({});
   const searchQuery = writable<string>("");
   const selectedFilter = writable<string>("");
@@ -57,6 +71,17 @@
   const projectIdParam = derived(
     page,
     ($page) => $page.url.searchParams.get("project") || null
+  );
+
+  // Optional plan id param for pre-selecting project plan
+  const planIdParam = derived(
+    page,
+    ($page) => $page.url.searchParams.get("planId") || null
+  );
+
+  // Template mode: hide selectors when planId param is present
+  const isTemplateMode = derived([planIdParam], ([$planIdParam]) =>
+    Boolean($planIdParam)
   );
 
   // Derived store for current project data
@@ -110,75 +135,7 @@
     }
   });
 
-  // Store for tracking usage counts
-  const usageCounts = derived(runData, ($runData) => {
-    const counts: Record<
-      string,
-      {
-        total: number;
-        direct: number;
-        partRecipe: number;
-        items: Set<string>;
-        directItems: Set<string>;
-        partRecipeItems: Set<string>;
-      }
-    > = {};
-
-    if ($runData?.data?.data?.outputs) {
-      $runData.data.data.outputs.forEach((output: any) => {
-        // Check direct productGroup
-        const pgData = output.properties?.productGroup;
-        if (pgData) {
-          const key = pgData.filename;
-          if (!counts[key]) {
-            counts[key] = {
-              total: 0,
-              direct: 0,
-              partRecipe: 0,
-              items: new Set(),
-              directItems: new Set(),
-              partRecipeItems: new Set(),
-            };
-          }
-          counts[key].total += 1;
-          counts[key].direct += 1;
-          counts[key].items.add(output.properties.name);
-          counts[key].directItems.add(output.properties.name);
-        }
-
-        // Check productGroups within partRecipe children
-        const recipeChildren = output.properties?.partRecipe?.children;
-        if (Array.isArray(recipeChildren)) {
-          recipeChildren.forEach((child: any) => {
-            const childPgData = child.properties?.productGroup;
-            if (childPgData && childPgData.filename) {
-              const key = childPgData.filename;
-              if (!counts[key]) {
-                counts[key] = {
-                  total: 0,
-                  direct: 0,
-                  partRecipe: 0,
-                  items: new Set(),
-                  directItems: new Set(),
-                  partRecipeItems: new Set(),
-                };
-              }
-              counts[key].total += 1;
-              counts[key].partRecipe += 1;
-              counts[key].items.add(
-                child.properties?.name || output.properties?.name
-              );
-              counts[key].partRecipeItems.add(
-                child.properties?.name || output.properties?.name
-              );
-            }
-          });
-        }
-      });
-    }
-
-    return counts;
-  });
+  // Store for tracking usage counts (using shared store)
 
   // Derived store to track configuration usage (exact matches only)
   const configUsageCounts = derived(runData, ($runData) => {
@@ -323,8 +280,8 @@
       : 0
   );
 
-  // Add new store for assemblies
-  const assembliesData = writable<AssemblyEntry[]>([]);
+  // Use shared assemblies store
+  const assembliesData = sharedAssembliesData;
 
   // Add new store for tracking building state
   const buildingAssembly = writable<Record<string, boolean>>({});
@@ -357,16 +314,9 @@
   // Store run revisions
   const runRevisions = writable<any[]>([]);
 
-  // Add new store for project plans
-  const projectPlans = writable<any[]>([]);
-  const selectedProjectPlanId = writable<string | null>(null);
-  const overrideRunId = writable<string | null>(null);
-
   // Add new store for no run data modal
   const showNoRunDataModal = writable(false);
-
-  // Persisted selected run id
-  const selectedRunIdStore = writable<string | null>(null);
+  const overrideRunId = writable<string | null>(null);
 
   // Track the most recent run fetch so stale responses don't overwrite new ones
   let latestRunRequestToken = 0;
@@ -383,10 +333,12 @@
   const batchBuildLoading = writable(false);
 
   // Filename from URL param with instabom prefix
-  const filenameParam = derived(page, ($page) => {
-    const file = $page.url.searchParams.get("file");
-    return file ? `instabom\\${file}` : null;
-  });
+  // COMMENTED OUT: Removing instabom run functionality
+  // const filenameParam = derived(page, ($page) => {
+  //   const file = $page.url.searchParams.get("file");
+  //   return file ? `instabom\\${file}` : null;
+  // });
+  const filenameParam = derived(page, ($page) => null);
 
   // Track last synced missing CSYS hash to avoid redundant updates
   let lastSyncedMissingHash: string | null = null;
@@ -405,14 +357,28 @@
   $effect(() => {
     const projectId = $projectIdParam;
     const filename = $filenameParam;
-    if (projectId || filename) {
+    const planId = $planIdParam;
+
+    // Only refetch if we don't already have server-provided data or if params actually changed
+    const shouldRefetch =
+      (projectId || filename) && !(serverPlanId && serverProjectId); // Don't refetch if we have server data
+
+    if (shouldRefetch) {
+      console.log("[PGD] Refetching data due to URL param changes:", {
+        projectId,
+        filename,
+        planId,
+      });
       loading.set(true);
       Promise.all([
         fetchProductGroups(),
-        fetchRunRevisions(),
+        // fetchRunRevisions(), // COMMENTED OUT: Removing instabom run functionality
         fetchCsysData(),
         fetchAssemblies(),
-        fetchProjectPlans(),
+        // Only refetch project plans if we don't have a specific server-provided plan
+        serverPlanId
+          ? Promise.resolve()
+          : fetchProjectPlans(planId || undefined),
         fetchTemplateProject(),
       ])
         .then(() => {
@@ -674,40 +640,68 @@
   }
 
   // Fetch project plans
-  async function fetchProjectPlans() {
+  async function fetchProjectPlans(specificPlanId?: string) {
     try {
+      console.log(
+        "[Project Plans] Fetching data...",
+        specificPlanId ? `for plan: ${specificPlanId}` : "all plans"
+      );
+
       const result = await CoverApi.Postgres.$revs_file_content({
         params: { datatype: "projectPlan" },
       });
+
       if (result.error) {
         error.set(result.error);
         projectPlans.set([]);
-      } else {
-        const plans = Object.entries(result.data.datatypes.projectPlan).map(
-          ([key, value]: [string, any]) => {
-            // Safely extract runId from buildings object (not array!)
-            const buildings = value?.content?.buildings || {};
-
-            // Find the first building that has a run with runId
-            let runId = null;
-            for (const buildingKey in buildings) {
-              const building = buildings[buildingKey];
-              if (building?.run?.runId) {
-                runId = building.run.runId;
-                break;
-              }
-            }
-
-            return {
-              id: key,
-              name: key,
-              runId,
-            };
-          }
-        );
-        projectPlans.set(plans);
-        error.set(null);
+        return;
       }
+
+      const allPlans = Object.entries(result.data.datatypes.projectPlan).map(
+        ([key, value]: [string, any]) => {
+          // Safely extract runId from buildings object (not array!)
+          const buildings = value?.content?.buildings || {};
+
+          // Find the first building that has a run with runId
+          let runId = null;
+          for (const buildingKey in buildings) {
+            const building = buildings[buildingKey];
+            if (building?.run?.runId) {
+              runId = building.run.runId;
+              break;
+            }
+          }
+
+          return {
+            id: key,
+            name: key,
+            runId,
+          };
+        }
+      );
+
+      // If specific plan ID is requested, filter to only that plan
+      if (specificPlanId) {
+        const specificPlan = allPlans.find(
+          (plan) => plan.id === specificPlanId
+        );
+        if (specificPlan) {
+          projectPlans.set([specificPlan]);
+          console.log("[Project Plans] Loaded specific plan:", specificPlan.id);
+        } else {
+          console.warn(
+            "[Project Plans] Requested plan not found:",
+            specificPlanId
+          );
+          projectPlans.set([]);
+        }
+      } else {
+        // Load all plans
+        projectPlans.set(allPlans);
+        console.log("[Project Plans] Loaded all plans:", allPlans.length);
+      }
+
+      error.set(null);
     } catch (err) {
       error.set(err instanceof Error ? err.message : "Unknown error");
       projectPlans.set([]);
@@ -715,26 +709,39 @@
     }
   }
 
+  // COMMENTED OUT: Removing instabom run functionality
   // Modify fetchRunRevisions to populate revisions and set default
-  async function fetchRunRevisions() {
-    try {
-      const filename = get(filenameParam);
-      const result = await CoverApi.Postgres.revs_file_revisions({
-        params: { datatype: "run", filename },
-      });
+  // async function fetchRunRevisions() {
+  //   try {
+  //     const filename = get(filenameParam);
+  //     const result = await CoverApi.Postgres.revs_file_revisions({
+  //       params: { datatype: "run", filename },
+  //     });
 
-      // Check if we have valid data with revisions
-      if (!result.error && result.data?.data && result.data.data.length > 0) {
-        runRevisions.set(result.data.data);
-      } else {
-        // No run data found - show modal
-        showNoRunDataModal.set(true);
-      }
-    } catch (err) {
-      console.error("[Run Revisions] Error", err);
-      // Show modal on error as well
-      showNoRunDataModal.set(true);
-    }
+  //     // Check if we have valid data with revisions
+  //     if (!result.error && result.data?.data && result.data.data.length > 0) {
+  //       runRevisions.set(result.data.data);
+  //     } else {
+  //       // No run data found - show modal only if no planId is specified
+  //       const planId = get(planIdParam);
+  //       if (!planId) {
+  //         showNoRunDataModal.set(true);
+  //       }
+  //     }
+  //   } catch (err) {
+  //     console.error("[Run Revisions] Error", err);
+  //     // Show modal on error as well, but only if no planId is specified
+  //     const planId = get(planIdParam);
+  //     if (!planId) {
+  //       showNoRunDataModal.set(true);
+  //     }
+  //   }
+  // }
+
+  // Stub function to replace fetchRunRevisions
+  async function fetchRunRevisions() {
+    // No-op: instabom run functionality removed
+    runRevisions.set([]);
   }
 
   // Fetch run content and ensure only the latest response updates state
@@ -891,14 +898,34 @@
 
   // Modify onMount to include assemblies fetch
   onMount(async () => {
+    // Use server-provided planId if available, otherwise use URL param
+    const targetPlanId = serverPlanId || get(planIdParam);
+
+    // Determine project ID from server data or URL params
+    const targetProjectId = serverProjectId || get(projectIdParam);
+
+    console.log("[PGD] Initializing with:", { targetPlanId, targetProjectId });
+
     await Promise.all([
       fetchProductGroups(),
-      fetchRunRevisions(),
+      // fetchRunRevisions(), // COMMENTED OUT: Removing instabom run functionality
       fetchCsysData(),
       fetchAssemblies(),
-      fetchProjectPlans(),
+      // Only fetch specific project plan if planId is provided
+      targetPlanId ? fetchProjectPlans(targetPlanId) : fetchProjectPlans(),
       fetchTemplateProject(),
     ]);
+
+    // Set selected project plan if planId is provided
+    if (targetPlanId) {
+      selectedProjectPlanId.set(targetPlanId);
+      console.log("[PGD] Pre-selected project plan:", targetPlanId);
+    }
+
+    // Set current project if provided
+    if (targetProjectId) {
+      currentProjectId.set(targetProjectId);
+    }
 
     // Initialise missing-CSYS filter based on URL or project context
     // const initialMissing =
@@ -1971,113 +1998,57 @@
 <div class="max-w-7xl mx-auto p-6 space-y-6 overflow-x-hidden">
   <!-- Header -->
   <div class="bg-white rounded-lg p-6">
-    <div class="flex justify-between items-center mb-4">
-      <div>
-        {#if $currentProject}
-          <h1 class="text-4xl font-cover text-gray-900 mb-2">
-            {$currentProject.projectId.toUpperCase()}
-          </h1>
-          <div class="flex flex-col gap-2 mb-1">
-            <a
-              href={$filenameParam
-                ? `https://work3.buildcover.com/sandbox/design?nav=center.type%3Drun/center.file%3D${encodeURIComponent(encodeURIComponent($filenameParam))}/right.show%3Dverify`
-                : "#"}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center px-3 py-1 rounded-md text-xs font-cover bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors"
-            >
-              Layout: {$currentProject.name}
-            </a>
-            <div class="flex">
-              <button
-                class="inline-flex items-center px-3 py-1 rounded-md text-xs font-cover bg-purple-100 text-purple-800 w-fit hover:bg-purple-200 transition-colors"
-                on:click={() => {
-                  if ($currentProject?.tcId) {
-                    navigator.clipboard.writeText($currentProject.tcId);
-                    toast.success("TC ID copied to clipboard");
-                  }
-                }}
-                on:contextmenu|preventDefault={() => {
-                  const newTcId = prompt(
-                    "Enter new TC ID:",
-                    $currentProject?.tcId || ""
-                  );
-                  if (newTcId !== null && $currentProject?.projectId) {
-                    fetch("/api/projects", {
-                      method: "PATCH",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        projectId: $currentProject.projectId,
-                        tcId: newTcId,
-                      }),
-                    })
-                      .then(async (res) => {
-                        const data = await res.json();
-                        if (data.error) throw new Error(data.error);
-                        toast.success("TC ID updated successfully");
-                        // Force page refresh
-                        window.location.reload();
-                      })
-                      .catch((err) => {
-                        console.error("Failed to update TC ID:", err);
-                        toast.error(`Failed to update TC ID: ${err.message}`);
-                      });
-                  }
-                }}
-              >
-                TC ID: {$currentProject.tcId || "N/A"}
-              </button>
-            </div>
+    <div class="flex flex-col items-center justify-center mb-4">
+      {#if $currentProject}
+        <h1 class="text-4xl font-cover text-gray-900 mb-2 text-center">
+          {$currentProject.projectId.toUpperCase()}
+        </h1>
+        {#if $selectedRunIdStore}
+          <div class="text-sm text-gray-600 text-center">
+            Run ID: {$selectedRunIdStore}
           </div>
         {/if}
-      </div>
-      <div class="flex items-center space-x-4">
-        <!-- Run Selector Component -->
-        <div class="flex items-center space-x-2">
-          <RunSelector
-            revisions={$runRevisions}
-            selectedRunId={$selectedRunIdStore}
-            on:change={(e) => {
-              selectedRunIdStore.set(e.detail.runId);
-              selectedProjectPlanId.set(null);
-            }}
-          />
+      {/if}
+
+      <!-- Controls Section - Hidden in template mode -->
+      {#if !$isTemplateMode}
+        <div class="flex items-center space-x-4 mt-4">
+          <!-- Run Selector Component -->
+          <!-- <div class="flex items-center space-x-2">
+            <RunSelector
+              revisions={$runRevisions}
+              selectedRunId={$selectedRunIdStore}
+              on:change={(e) => {
+                selectedRunIdStore.set(e.detail.runId);
+                selectedProjectPlanId.set(null);
+              }}
+            />
+          </div> -->
+          <!-- Project Plan Selector -->
+          <div class="flex items-center space-x-2">
+            <ProjectPlanSelector
+              plans={$projectPlans}
+              selectedPlanId={$selectedProjectPlanId}
+              on:change={(e) => selectedProjectPlanId.set(e.detail.planId)}
+            />
+          </div>
         </div>
-        <!-- Project Plan Selector -->
-        <div class="flex items-center space-x-2">
-          <ProjectPlanSelector
-            plans={$projectPlans}
-            selectedPlanId={$selectedProjectPlanId}
-            on:change={(e) => selectedProjectPlanId.set(e.detail.planId)}
+        <!-- Override Run ID -->
+        <div class="flex items-center space-x-2 mt-4">
+          <input
+            type="text"
+            bind:value={$overrideRunId}
+            placeholder="Override Run ID"
+            class="block w-full rounded-md border-gray-300 pl-3 pr-10 focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
           />
-        </div>
-        {#if $templateProject}
           <button
-            class="inline-flex items-center px-3 py-1 rounded-md text-xs font-cover {$templateMode
-              ? 'bg-purple-100 text-purple-800'
-              : 'bg-gray-100 text-gray-700'} hover:bg-opacity-80 transition-colors"
-            on:click={() => templateMode.update((v) => !v)}
-            title="Toggle Template Mode (build by combo assembly)"
+            on:click={handleOverrideRunId}
+            class="px-3 py-1 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors"
           >
-            {$templateMode ? "Template Mode" : "PG Mode"}
+            Go
           </button>
-        {/if}
-      </div>
-      <!-- Override Run ID -->
-      <div class="flex items-center space-x-2 mt-4">
-        <input
-          type="text"
-          bind:value={$overrideRunId}
-          placeholder="Override Run ID"
-          class="block w-full rounded-md border-gray-300 pl-3 pr-10 focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-        />
-        <button
-          on:click={handleOverrideRunId}
-          class="px-3 py-1 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors"
-        >
-          Go
-        </button>
-      </div>
+        </div>
+      {/if}
     </div>
   </div>
 
@@ -2236,12 +2207,22 @@
                 {$showOnlyMissingCsys ? "Show All" : "Show Missing"}
               </button>
 
-              <button
+              <!-- <button
                 on:click={() => showBatchBuildModal.set(true)}
                 class="px-3 py-1 text-xs font-medium text-purple-700 bg-purple-100 hover:bg-purple-200 rounded-md transition-colors"
               >
                 Batch Build
-              </button>
+              </button> -->
+
+              <a
+                href="/combo-assembly{$currentProject
+                  ? `?project=${$currentProject.projectId}`
+                  : ''}"
+                class="px-3 py-1 text-xs font-medium text-blue-700 bg-blue-100 hover:bg-blue-200 rounded-md transition-colors"
+                title="Switch to Combo Assembly view"
+              >
+                Combo View
+              </a>
             {/if}
           </div>
         </div>
@@ -2332,6 +2313,35 @@
                       <div class="text-md font-medium text-cover-off-black">
                         {name}
                       </div>
+                      <!-- {#if data.content?.comboAssembly}
+                        <div class="mt-1">
+                          <a
+                            href="/combo-assembly?project={$currentProject?.projectId}&combo={data
+                              .content.comboAssembly}"
+                            class="inline-flex items-center px-2 py-1 text-xs font-medium text-purple-700 bg-purple-100 hover:bg-purple-200 rounded-md transition-colors"
+                            title="View in Combo Assembly Builder"
+                            on:click|stopPropagation
+                          >
+                            <svg
+                              class="w-3 h-3 mr-1"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M13 10V3L4 14h7v7l9-11h-7z"
+                              />
+                            </svg>
+                            {resolveComboAssemblyName(
+                              data.content.comboAssembly,
+                              data.content.comboAssemblyName
+                            )}
+                          </a>
+                        </div>
+                      {/if} -->
                       <!-- <div class="text-sm text-gray-500 truncate">
                         {data.content?.description || "No description"}
                       </div> -->
@@ -2507,7 +2517,7 @@
                               Send / Build
                             {/if}
                           </button>
-                          <button
+                          <!-- <button
                             class="inline-flex items-center px-2 py-1.5 border border-purple-300 shadow-sm text-xs font-medium rounded text-purple-700 bg-purple-50 hover:bg-purple-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 disabled:opacity-50 disabled:cursor-not-allowed"
                             disabled={$loadingTemplateContent}
                             title="View what's currently in the template assembly"
@@ -2551,7 +2561,7 @@
                                 />
                               </svg>
                             {/if}
-                          </button>
+                          </button> -->
                         </div>
                         <span class="text-[10px] text-gray-500 mt-1">
                           {resolveComboAssemblyName(
@@ -2636,7 +2646,7 @@
                                 </span>
                               </div>
                             </div>
-                            {#if $usageCounts[name].directItems.size > 0}
+                            {#if $usageCounts[name].directItems?.size > 0}
                               <div class="mt-2 text-xs text-gray-600">
                                 <span class="font-medium">Direct items:</span>
                                 {Array.from(
@@ -3874,7 +3884,7 @@
   />
 
   <!-- No Run Data Modal -->
-  {#if $showNoRunDataModal}
+  <!-- {#if $showNoRunDataModal}
     <div
       class="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50"
       on:click={() => showNoRunDataModal.set(false)}
@@ -3899,7 +3909,8 @@
               />
             </svg>
           </div>
-          <h3 class="ml-3 text-lg font-medium text-gray-900">
+          <!-- COMMENTED OUT: Removing instabom run functionality -->
+  <!-- <h3 class="ml-3 text-lg font-medium text-gray-900">
             No Instabom Run Found
           </h3>
         </div>
@@ -3914,7 +3925,7 @@
             Either save & revision a layout or let Spencer know you're seeing
             this message.
           </p>
-        </div>
+        </div> 
 
         <div class="mt-6 flex justify-end gap-3">
           <a
@@ -3932,7 +3943,7 @@
         </div>
       </div>
     </div>
-  {/if}
+  {/if} -->
 
   <!-- Template Assembly Content Modal -->
   {#if $showTemplateContentModal && $templateContentData}

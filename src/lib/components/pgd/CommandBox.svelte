@@ -2,10 +2,6 @@
   import * as Command from "$lib/components/ui/command/index.js";
   import { goto } from "$app/navigation";
 
-  let {
-    projects = [],
-  }: { projects: { projectId: string; name: string; [key: string]: any }[] } =
-    $props();
   let open = $state(false);
 
   function handleKeydown(e: KeyboardEvent) {
@@ -13,15 +9,6 @@
       e.preventDefault();
       open = !open;
     }
-  }
-
-  function handleSelectProject(project: { projectId: string; name: string }) {
-    const url = `/pgd?project=${encodeURIComponent(
-      project.projectId
-    )}&file=${encodeURIComponent(project.name)}`;
-    window.history.replaceState({}, "", url);
-    window.location.reload();
-    open = false;
   }
 
   function handleNavigation(path: string) {
@@ -39,7 +26,7 @@
     <Command.Group heading="Navigation">
       <Command.Item
         value="Projects"
-        onSelect={() => handleNavigation("/projects")}
+        onSelect={() => handleNavigation("/template-projects")}
       >
         <span>Projects</span>
       </Command.Item>
@@ -55,22 +42,21 @@
       >
         <span>TC Generator</span>
       </Command.Item>
+      <Command.Item
+        value="Config Viewer"
+        onSelect={() => handleNavigation("/config-viewer")}
+      >
+        <span>Config Viewer</span>
+      </Command.Item>
+      <Command.Item
+        value="Combo Assembly"
+        onSelect={() => handleNavigation("/combo-assembly")}
+      >
+        <span>Combo Assembly</span>
+      </Command.Item>
       <Command.Item value="Home" onSelect={() => handleNavigation("/")}>
         <span>Home</span>
       </Command.Item>
-    </Command.Group>
-    <Command.Group heading="Projects">
-      {#each projects as project (project.projectId)}
-        <Command.Item
-          value={`${project.name} ${project.projectId} CS${project.projectId}`}
-          onSelect={() => handleSelectProject(project)}
-        >
-          <div class="flex w-full items-center justify-between">
-            <span>{project.name}</span>
-            <span class="text-xs text-gray-500">{project.projectId}</span>
-          </div>
-        </Command.Item>
-      {/each}
     </Command.Group>
   </Command.List>
 </Command.Dialog>

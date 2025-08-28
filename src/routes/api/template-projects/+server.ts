@@ -499,6 +499,53 @@ async function createTemplateAssemblies(
   return { assemblies: generatedAssemblies, errors, warnings };
 }
 
+export async function PATCH({ request }: RequestEvent) {
+  try {
+    const body = await request.json();
+    const { id, projectPlanId, notes } = body;
+
+    if (!id) {
+      return json({ error: "Missing required field: id" }, { status: 400 });
+    }
+
+    // Prepare update data
+    const updateData: any = {
+      updatedAt: new Date(),
+    };
+
+    if (projectPlanId !== undefined) {
+      updateData.projectPlanId = projectPlanId;
+    }
+
+    if (notes !== undefined) {
+      updateData.notes = notes;
+    }
+
+    // Update template project
+    const result = await db
+      .update(templateProjects)
+      .set(updateData)
+      .where(eq(templateProjects.id, id))
+      .returning();
+
+    if (result.length === 0) {
+      return json({ error: "Template project not found" }, { status: 404 });
+    }
+
+    return json({
+      success: true,
+      message: "Template project updated successfully",
+      data: result[0],
+    });
+  } catch (error) {
+    console.error("Error updating template project:", error);
+    return json(
+      { error: "Failed to update template project" },
+      { status: 500 }
+    );
+  }
+}
+
 export async function GET({ url }: RequestEvent) {
   try {
     const templateProjectId = url.searchParams.get("id");
@@ -509,6 +556,8 @@ export async function GET({ url }: RequestEvent) {
         .select()
         .from(templateProjects)
         .where(eq(templateProjects.id, parseInt(templateProjectId)));
+
+      console.log("TEMPLATE PROJECT", result[0]);
 
       return json(result[0] || null);
     } else {

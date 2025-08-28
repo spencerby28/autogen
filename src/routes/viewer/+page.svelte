@@ -618,7 +618,7 @@
       ];
 
       fullPgColorMap = generateColorMap(
-        allPgNamesFull,
+        allPgNamesFull.filter((name): name is string => name !== undefined),
         $effectiveColorOverrides
       );
     } else {
@@ -665,7 +665,7 @@
             actualColor =
               $effectiveColorOverrides[output.properties.comboAssembly];
           } else {
-            actualColor = fullPgColorMap[pgName] || "#cccccc";
+            actualColor = (pgName && fullPgColorMap[pgName]) || "#cccccc";
           }
 
           tcMap.set(tcId, {

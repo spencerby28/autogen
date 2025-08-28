@@ -12,12 +12,20 @@
   import { createEventDispatcher } from "svelte";
   const dispatch = createEventDispatcher<{ change: { planId: string } }>();
 
-  // On mount, if prop not set, try localStorage
+  // On mount, handle plan selection logic
   onMount(() => {
     if (!selectedPlanId) {
-      const stored = localStorage.getItem(localKey);
-      if (stored) {
-        selectedPlanId = stored;
+      // If only one plan is available, auto-select it
+      if (plans.length === 1) {
+        selectedPlanId = plans[0].id;
+        localStorage.setItem(localKey, selectedPlanId);
+        dispatch("change", { planId: selectedPlanId });
+      } else {
+        // Try localStorage for previously selected plan
+        const stored = localStorage.getItem(localKey);
+        if (stored && plans.find((p) => p.id === stored)) {
+          selectedPlanId = stored;
+        }
       }
     }
   });

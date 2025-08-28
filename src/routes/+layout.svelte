@@ -36,7 +36,7 @@
 
   const handleLoginSuccess = () => {
     // Login successful, user will be automatically redirected to main content
-    goto("/projects");
+    goto("/template-projects");
   };
 </script>
 
@@ -97,18 +97,40 @@
   <div class="min-h-screen flex flex-col">
     <!-- Navigation Header (hidden on viewer and playground pages) -->
     {#if !$page.url.pathname.startsWith("/viewer") && !$page.url.pathname.startsWith("/playground")}
-      <header class="bg-white sticky top-0 z-10 opacity-80">
+      <header
+        class="bg-white sticky top-0 z-10 opacity-80 border-b border-gray-200"
+      >
         <div class="flex items-center justify-between h-16 px-4 w-full">
-          <div class="flex justify-center w-full">
+          <div class="flex items-center space-x-8">
             <h1 class="text-xl font-semibold">
-              <a href="/projects">
+              <a href="/template-projects" class="flex items-center">
                 <Logo size={32} />
               </a>
             </h1>
+            <nav class="flex items-center space-x-4">
+              <a
+                href="/template-projects"
+                class="px-3 py-2 text-sm font-medium rounded-md transition-colors {$page
+                  .url.pathname === '/template-projects'
+                  ? 'bg-blue-100 text-blue-700'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'}"
+              >
+                Projects
+              </a>
+              <a
+                href="/catalog"
+                class="px-3 py-2 text-sm font-medium rounded-md transition-colors {$page
+                  .url.pathname === '/catalog'
+                  ? 'bg-blue-100 text-blue-700'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'}"
+              >
+                Catalog
+              </a>
+            </nav>
           </div>
           <div class="flex items-center space-x-4">
-            <CommandBox projects={data.projects} />
-            <ServiceEnvOverrides />
+            <CommandBox />
+            <!-- <ServiceEnvOverrides /> -->
           </div>
         </div>
       </header>

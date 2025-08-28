@@ -4,11 +4,13 @@ export const load: PageServerLoad = async ({ parent, url }) => {
   // Get projects from layout data
   const { projects } = await parent();
 
-  // Extract projectPlan query parameter
-  const projectPlan = url.searchParams.get("projectPlan");
+  // Extract planId query parameter (matches what template projects send)
+  const planId = url.searchParams.get("planId");
+  const project = url.searchParams.get("project");
 
   return {
     projects,
-    projectPlan,
+    planId,
+    project,
   };
 };

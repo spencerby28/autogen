@@ -139,31 +139,31 @@ export const comboRecipes: ComboRecipe[] = [
       },
     },
   },
-  {
-    recipeName: "technicalTrack",
-    comboPartPrefix: "TECHNICAL TRACK ASM",
-    comboPartSuffix:
-      "{length}, L({light1}, {light2}, {light3}, {light4}), {type}",
-    description: "Technical Track with Light Fixture",
-    nameSubstitutions: {
-      length: {
-        useGridSize: true,
-      },
-      type: {
-        adjustable: "ADJ",
-        fixed: "",
-      },
-    },
-    parentProductGroup: "Technical Track Assembly",
-    productGroups: {
-      technicalTrack: {
-        productGroupName: "Technical Track Assembly",
-      },
-      lightFixture: {
-        productGroupName: "Light Fixture Assembly",
-      },
-    },
-  },
+  // {
+  //   recipeName: "technicalTrack",
+  //   comboPartPrefix: "TECHNICAL TRACK ASM",
+  //   comboPartSuffix:
+  //     "{length}, L({light1}, {light2}, {light3}, {light4}), {type}",
+  //   description: "Technical Track with Light Fixture",
+  //   nameSubstitutions: {
+  //     length: {
+  //       useGridSize: true,
+  //     },
+  //     type: {
+  //       adjustable: "ADJ",
+  //       fixed: "",
+  //     },
+  //   },
+  //   parentProductGroup: "Technical Track Assembly",
+  //   productGroups: {
+  //     technicalTrack: {
+  //       productGroupName: "Technical Track Assembly",
+  //     },
+  //     lightFixture: {
+  //       productGroupName: "Light Fixture Assembly",
+  //     },
+  //   },
+  // },
   {
     recipeName: "interiorFenestration",
     comboPartPrefix: "INTERIOR FEN ASM",

@@ -93,6 +93,15 @@
     clusterIndex: number;
   }> = [];
 
+  // Zoom limit state
+  let geometryBounds: {
+    minX: number;
+    minY: number;
+    maxX: number;
+    maxY: number;
+  } | null = null;
+  let subgridSpacing: number = 100; // Default spacing, will be calculated from actual grid
+
   // Placement state
   let gridIntersections: GridIntersection[] = [];
   let previewPlacement: { x: number; y: number; part: UngeneratedPart } | null =
@@ -138,6 +147,41 @@
   $: {
     if (allComponents && allComponents.length > 0) {
       gridIntersections = extractGridIntersections(allComponents);
+
+      // Calculate subgrid spacing from minor grid intersections
+      if (gridIntersections.length > 0) {
+        const minorIntersections = gridIntersections.filter(
+          (i) => i.gridType === "minor"
+        );
+        if (minorIntersections.length > 1) {
+          // Calculate minimum spacing between minor grid intersections
+          let minSpacing = Infinity;
+          for (let i = 0; i < minorIntersections.length - 1; i++) {
+            for (let j = i + 1; j < minorIntersections.length; j++) {
+              const dx = Math.abs(
+                minorIntersections[i].position.x -
+                  minorIntersections[j].position.x
+              );
+              const dy = Math.abs(
+                minorIntersections[i].position.y -
+                  minorIntersections[j].position.y
+              );
+
+              // Only consider horizontal or vertical spacing (not diagonal)
+              if ((dx > 0 && dy < 1) || (dy > 0 && dx < 1)) {
+                const spacing = Math.max(dx, dy);
+                if (spacing > 0 && spacing < minSpacing) {
+                  minSpacing = spacing;
+                }
+              }
+            }
+          }
+
+          if (minSpacing !== Infinity && minSpacing > 0) {
+            subgridSpacing = minSpacing;
+          }
+        }
+      }
     }
   }
 
@@ -1006,6 +1050,10 @@
         const padding = 150;
         const width = maxX - minX + padding * 2;
         const height = maxY - minY + padding * 2;
+
+        // Store geometry bounds for zoom limit calculations
+        geometryBounds = { minX, minY, maxX, maxY };
+
         viewBox = {
           x: minX - padding,
           y: minY - padding,
@@ -1115,22 +1163,68 @@
 
   function handleWheel(event: WheelEvent) {
     event.preventDefault();
-    const zoomFactor = 1.1;
-    const { clientX, clientY } = event;
+    const { clientX, clientY, deltaY } = event;
 
-    const svgPoint = new DOMPoint(clientX, clientY);
-    const transformedPoint = svgPoint.matrixTransform(
-      svgElement.getScreenCTM()?.inverse()
+    // Simple, effective solution: detect device type and adjust accordingly
+    const absDeltaY = Math.abs(deltaY);
+
+    // Mouse wheels typically send large delta values (100-300)
+    // Trackpads send smaller values (1-50) but more frequently
+    const isMouseWheel = absDeltaY > 80;
+
+    // Adjust zoom factor based on input device
+    let zoomFactor;
+    if (isMouseWheel) {
+      // Mouse wheel: use standard zoom factor
+      zoomFactor = 1.2;
+    } else {
+      // Trackpad: use much smaller zoom factor for smoother control
+      zoomFactor = 1.05;
+    }
+
+    const scale = deltaY < 0 ? 1 / zoomFactor : zoomFactor;
+
+    // Calculate dynamic zoom limits based on geometry and subgrid
+    let minScale = 0.01; // fallback minimum
+    let maxScale = 100; // fallback maximum
+
+    if (svgElement && geometryBounds) {
+      const viewportWidth = svgElement.clientWidth;
+      const viewportHeight = svgElement.clientHeight;
+
+      // Max zoom out: fit entire geometry in view (no padding)
+      const geometryWidth = geometryBounds.maxX - geometryBounds.minX;
+      const geometryHeight = geometryBounds.maxY - geometryBounds.minY;
+      const scaleToFitWidth = geometryWidth / viewportWidth;
+      const scaleToFitHeight = geometryHeight / viewportHeight;
+      maxScale = Math.max(scaleToFitWidth, scaleToFitHeight); // Exact fit, no padding
+
+      // Min zoom in: one subgrid box fills the view
+      const minDimension = Math.min(viewportWidth, viewportHeight);
+      minScale = subgridSpacing / minDimension;
+    }
+
+    const currentScale = viewBox.width / svgElement.clientWidth;
+    const newScale = Math.max(
+      minScale,
+      Math.min(maxScale, currentScale * scale)
     );
 
-    const scale = event.deltaY < 0 ? 1 / zoomFactor : zoomFactor;
+    if (newScale !== currentScale) {
+      const svgPoint = new DOMPoint(clientX, clientY);
+      const transformedPoint = svgPoint.matrixTransform(
+        svgElement.getScreenCTM()?.inverse()
+      );
 
-    viewBox = {
-      x: transformedPoint.x - (transformedPoint.x - viewBox.x) * scale,
-      y: transformedPoint.y - (transformedPoint.y - viewBox.y) * scale,
-      width: viewBox.width * scale,
-      height: viewBox.height * scale,
-    };
+      const scaleRatio = newScale / currentScale;
+
+      viewBox = {
+        x: transformedPoint.x - (transformedPoint.x - viewBox.x) * scaleRatio,
+        y: transformedPoint.y - (transformedPoint.y - viewBox.y) * scaleRatio,
+        width: viewBox.width * scaleRatio,
+        height: viewBox.height * scaleRatio,
+      };
+    }
   }
 
   /**

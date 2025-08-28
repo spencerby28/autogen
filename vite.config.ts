@@ -18,6 +18,9 @@ export default defineConfig({
   ],
 
   server: {
+    allowedHosts: [
+      "mn96y6ytcj-1.aardvark-gray.ts.net"
+    ],
     proxy: {
       // Python API proxy
       "/api/python": {

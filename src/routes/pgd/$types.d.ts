@@ -1,4 +1,3 @@
-import type { PageServerLoad } from "./$types";
 
 export interface Project {
   id: number;

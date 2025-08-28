@@ -43,6 +43,7 @@
 	},
 	"dependencies": {
 		"@sentry/sveltekit": "^9.30.0",
+		"@sveltejs/adapter-vercel": "^5.10.2",
 		"@types/uuid": "^10.0.0",
 		"drizzle-orm": "^0.40.0",
 		"firebase": "^11.8.1",

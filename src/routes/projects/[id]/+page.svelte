@@ -629,6 +629,50 @@
       toast.error("Failed to copy assembly names");
     }
   }
+
+  async function copyAssemblyNamesWithProductGroups() {
+    const lines: string[] = [];
+
+    for (const assembly of orderedAssemblies) {
+      // Add the assembly name as a markdown header
+      lines.push(`## ${formatAssemblyName(assembly)}`);
+
+      // For combo assemblies, add their product groups as a list
+      if (assembly.type === "combo") {
+        const matchingGroups = getProductGroupsForAssembly(assembly);
+        const filteredMatchingGroups = showOnlyUsedInRun
+          ? matchingGroups.filter((g) => g.usageData)
+          : matchingGroups;
+
+        if (filteredMatchingGroups.length > 0) {
+          for (const { name } of filteredMatchingGroups) {
+            lines.push(`- ${name}`);
+          }
+        } else {
+          lines.push("- *No product groups*");
+        }
+      } else {
+        // For overall and unit assemblies, indicate their role
+        if (assembly.type === "overall") {
+          lines.push("- *Root assembly containing unit assembly*");
+        } else if (assembly.type === "unit") {
+          lines.push(
+            `- *Container for ${orderedCombos.length} combo assemblies*`
+          );
+        }
+      }
+
+      // Add empty line between assemblies for better readability
+      lines.push("");
+    }
+
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      toast.success("Assembly names with product groups copied as Markdown");
+    } catch (e) {
+      toast.error("Failed to copy assembly names with product groups");
+    }
+  }
 </script>
 
 <svelte:head>
@@ -839,6 +883,13 @@
           on:click={copyAssemblyNames}
         >
           Copy Names
+        </button>
+        <button
+          type="button"
+          class="px-3 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md border"
+          on:click={copyAssemblyNamesWithProductGroups}
+        >
+          Copy Names + Product Groups
         </button>
         <button
           type="button"

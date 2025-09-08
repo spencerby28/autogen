@@ -639,6 +639,187 @@ export const WASTE_ABS_HXH_90_ELBOW: CustomShape = {
   },
 };
 
+export const WASTE_ABS_COUPLING_2_009933: CustomShape = {
+  id: "waste-abs-coupling-2-009933",
+  properties: {
+    name: '2" ABS Coupling',
+    color: "#8B4513",
+    TC_ID: "009933",
+    comboAssembly: "wasteSupplyCombo",
+    absoluteCenterPosition: {
+      x: 500,
+      y: 500,
+    },
+    type: "customGeometry",
+  },
+  geometry: {
+    type: "polygon",
+    coordinates: [
+      [
+        [475, 485],
+        [525, 485],
+        [525, 515],
+        [475, 515],
+        [475, 485],
+      ],
+    ],
+    connectableEdges: [
+      [0, 1],
+      [2, 3],
+    ],
+  },
+};
+
+export const WASTE_ABS_COUPLING_3_009934: CustomShape = {
+  id: "waste-abs-coupling-3-009934",
+  properties: {
+    name: '3" ABS Coupling',
+    color: "#A0522D",
+    TC_ID: "009934",
+    comboAssembly: "wasteSupplyCombo",
+    absoluteCenterPosition: {
+      x: 500,
+      y: 500,
+    },
+    type: "customGeometry",
+  },
+  geometry: {
+    type: "polygon",
+    coordinates: [
+      [
+        [470, 480],
+        [530, 480],
+        [530, 520],
+        [470, 520],
+        [470, 480],
+      ],
+    ],
+    connectableEdges: [
+      [0, 1],
+      [2, 3],
+    ],
+  },
+};
+
+export const WASTE_ABS_DWV_ADJ_CLOSET_FLANGE_4X3_031211: CustomShape = {
+  id: "waste-abs-dwv-adj-closet-flange-4x3-031211",
+  properties: {
+    name: "ABS DWV ADJ CLOSET FLANGE, 4 X 3",
+    color: "#8B4513",
+    TC_ID: "031211",
+    comboAssembly: "wasteSupplyCombo",
+    absoluteCenterPosition: {
+      x: 500,
+      y: 500,
+    },
+    type: "customGeometry",
+  },
+  geometry: {
+    type: "polygon",
+    coordinates: [
+      [
+        [425, 425],
+        [575, 425],
+        [575, 575],
+        [425, 575],
+        [425, 425],
+      ],
+    ],
+    connectableEdges: [[2, 3]],
+  },
+};
+
+export const WASTE_1_4_PVC_TOILET_FLANGE_SPACER_023502: CustomShape = {
+  id: "waste-1-4-pvc-toilet-flange-spacer-023502",
+  properties: {
+    name: "1/4in PVC TOILET FLANGE SPACER",
+    color: "#DEB887",
+    TC_ID: "023502",
+    comboAssembly: "wasteSupplyCombo",
+    absoluteCenterPosition: {
+      x: 500,
+      y: 500,
+    },
+    type: "customGeometry",
+  },
+  geometry: {
+    type: "polygon",
+    coordinates: [
+      [
+        [460, 460],
+        [540, 460],
+        [540, 540],
+        [460, 540],
+        [460, 460],
+      ],
+    ],
+  },
+};
+
+export const WASTE_6_FLANGED_SEALING_GROMMET_ASM_017116: CustomShape = {
+  id: "waste-6-flanged-sealing-grommet-asm-017116",
+  properties: {
+    name: '6" Flanged Sealing Grommet ASM',
+    color: "#696969",
+    TC_ID: "017116",
+    comboAssembly: "wasteSupplyCombo",
+    absoluteCenterPosition: {
+      x: 500,
+      y: 500,
+    },
+    type: "customGeometry",
+  },
+  geometry: {
+    type: "polygon",
+    coordinates: [
+      [
+        [400, 400],
+        [600, 400],
+        [600, 600],
+        [400, 600],
+        [400, 400],
+      ],
+    ],
+    connectableEdges: [
+      [0, 1],
+      [2, 3],
+    ],
+  },
+};
+
+export const WASTE_2_PVC_FLEX_90_ELBOW_025106: CustomShape = {
+  id: "waste-2-pvc-flex-90-elbow-025106",
+  properties: {
+    name: '2" PVC FLEX 90 ELBOW',
+    color: "#4682B4",
+    TC_ID: "025106",
+    comboAssembly: "wasteSupplyCombo",
+    absoluteCenterPosition: {
+      x: 500,
+      y: 500,
+    },
+    type: "customGeometry",
+  },
+  geometry: {
+    type: "polygon",
+    coordinates: [
+      [
+        [470, 470],
+        [500, 470],
+        [530, 500],
+        [530, 530],
+        [500, 530],
+        [470, 500],
+        [470, 470],
+      ],
+    ],
+    connectableEdges: [
+      [0, 1],
+      [3, 4],
+    ],
+  },
+};
+
 // Supply Plumbing System Shapes
 export const SUPPLY_STAND_OFF_STRAP: CustomShape = {
   id: "supply-stand-off-strap",
@@ -1048,6 +1229,106 @@ export const SUPPLY_HOSE_BIBB_VACUUM_BREAKER_ASM: CustomShape = {
     connectableEdges: [
       [0, 3],
       [1, 2],
+    ],
+  },
+};
+
+// Water Heater Supply System Shapes
+export const SUPPLY_WATER_HEATER_SUPPLY_CONX_ASM_039046: CustomShape = {
+  id: "supply-water-heater-supply-conx-asm-039046",
+  properties: {
+    name: "WATER HEATER SUPPLY CONX ASM",
+    color: "#FF4500",
+    TC_ID: "039046",
+    comboAssembly: "supplyPlumbingCombo",
+    absoluteCenterPosition: {
+      x: 500,
+      y: 500,
+    },
+    type: "customGeometry",
+  },
+  geometry: {
+    type: "polygon",
+    coordinates: [
+      [
+        [425, 450],
+        [575, 450],
+        [575, 550],
+        [425, 550],
+        [425, 450],
+      ],
+    ],
+    connectableEdges: [
+      [0, 1],
+      [2, 3],
+    ],
+  },
+};
+
+export const SUPPLY_TW_5_THERMAL_EXPANSION_TANK_RIGHT_ASM_039044: CustomShape =
+  {
+    id: "supply-tw-5-thermal-expansion-tank-right-asm-039044",
+    properties: {
+      name: "TW-5 THERMAL EXPANSION TANK, RIGHT ASM",
+      color: "#DC143C",
+      TC_ID: "039044",
+      comboAssembly: "supplyPlumbingCombo",
+      absoluteCenterPosition: {
+        x: 500,
+        y: 500,
+      },
+      type: "customGeometry",
+    },
+    geometry: {
+      type: "polygon",
+      coordinates: [
+        [
+          [450, 400],
+          [550, 400],
+          [575, 450],
+          [575, 550],
+          [525, 600],
+          [475, 600],
+          [425, 550],
+          [425, 450],
+          [450, 400],
+        ],
+      ],
+      connectableEdges: [[6, 7]],
+    },
+  };
+
+export const SUPPLY_3_4_BRASS_PRESSURE_RELIEF_VALVE_013258: CustomShape = {
+  id: "supply-3-4-brass-pressure-relief-valve-013258",
+  properties: {
+    name: '3/4" BRASS PRESSURE RELIEF VALVE',
+    color: "#B8860B",
+    TC_ID: "013258",
+    comboAssembly: "supplyPlumbingCombo",
+    absoluteCenterPosition: {
+      x: 500,
+      y: 500,
+    },
+    type: "customGeometry",
+  },
+  geometry: {
+    type: "polygon",
+    coordinates: [
+      [
+        [470, 460],
+        [530, 460],
+        [540, 480],
+        [540, 520],
+        [530, 540],
+        [470, 540],
+        [460, 520],
+        [460, 480],
+        [470, 460],
+      ],
+    ],
+    connectableEdges: [
+      [0, 1],
+      [4, 5],
     ],
   },
 };
@@ -1498,6 +1779,100 @@ export const HVAC_CONDENSATE_PVC_FLEX_ADAPTER_025305: CustomShape = {
   },
 };
 
+// Bath Fan Exhaust System Shapes
+export const HVAC_BATH_FAN_EXHAUST_DUCT_030549: CustomShape = {
+  id: "hvac-bath-fan-exhaust-duct-030549",
+  properties: {
+    name: "BATH FAN EXHAUST DUCT",
+    color: "#B0C4DE",
+    TC_ID: "030549",
+    comboAssembly: "hvacDuctCombo",
+    absoluteCenterPosition: {
+      x: 500,
+      y: 500,
+    },
+    type: "customGeometry",
+  },
+  geometry: {
+    type: "polygon",
+    coordinates: [
+      [
+        [450, 475],
+        [550, 475],
+        [550, 525],
+        [450, 525],
+        [450, 475],
+      ],
+    ],
+    connectableEdges: [
+      [0, 3],
+      [1, 2],
+    ],
+  },
+};
+
+export const HVAC_BATH_FAN_ASM_270_DEG_ROTATE_039017: CustomShape = {
+  id: "hvac-bath-fan-asm-270-deg-rotate-039017",
+  properties: {
+    name: "BATH FAN ASM 270 DEG ROTATE",
+    color: "#9370DB",
+    TC_ID: "039017",
+    comboAssembly: "hvacDuctCombo",
+    absoluteCenterPosition: {
+      x: 500,
+      y: 500,
+    },
+    type: "customGeometry",
+  },
+  geometry: {
+    type: "polygon",
+    coordinates: [
+      [
+        [425, 425],
+        [575, 425],
+        [575, 575],
+        [425, 575],
+        [425, 425],
+      ],
+    ],
+    connectableEdges: [
+      [0, 1],
+      [2, 3],
+    ],
+  },
+};
+
+export const HVAC_4_BATH_EXHAUST_FLANGE_ASM_028101: CustomShape = {
+  id: "hvac-4-bath-exhaust-flange-asm-028101",
+  properties: {
+    name: '4" BATH EXHAUST FLANGE ASM',
+    color: "#8FBC8F",
+    TC_ID: "028101",
+    comboAssembly: "hvacDuctCombo",
+    absoluteCenterPosition: {
+      x: 500,
+      y: 500,
+    },
+    type: "customGeometry",
+  },
+  geometry: {
+    type: "polygon",
+    coordinates: [
+      [
+        [460, 460],
+        [540, 460],
+        [540, 540],
+        [460, 540],
+        [460, 460],
+      ],
+    ],
+    connectableEdges: [
+      [0, 1],
+      [2, 3],
+    ],
+  },
+};
+
 export const CUSTOM_SHAPES = {
   FIRE_SPRINKLER_T_BRACKET,
   FIRE_SPRINKLER_RIGHT_ANGLE,
@@ -1519,6 +1894,12 @@ export const CUSTOM_SHAPES = {
   WASTE_CLAMPING_HANGER_3,
   WASTE_CLAMPING_HANGER_2,
   WASTE_ABS_HXH_90_ELBOW,
+  WASTE_ABS_COUPLING_2_009933,
+  WASTE_ABS_COUPLING_3_009934,
+  WASTE_ABS_DWV_ADJ_CLOSET_FLANGE_4X3_031211,
+  WASTE_1_4_PVC_TOILET_FLANGE_SPACER_023502,
+  WASTE_6_FLANGED_SEALING_GROMMET_ASM_017116,
+  WASTE_2_PVC_FLEX_90_ELBOW_025106,
   SUPPLY_STAND_OFF_STRAP,
   SUPPLY_BALL_VALVE,
   SUPPLY_CPVC_ADAPTER,
@@ -1532,6 +1913,9 @@ export const CUSTOM_SHAPES = {
   SUPPLY_PROPEX_REDUCING_TEE_34_34_12,
   SUPPLY_PROPEX_REDUCING_TEE_34_12_12,
   SUPPLY_HOSE_BIBB_VACUUM_BREAKER_ASM,
+  SUPPLY_WATER_HEATER_SUPPLY_CONX_ASM_039046,
+  SUPPLY_TW_5_THERMAL_EXPANSION_TANK_RIGHT_ASM_039044,
+  SUPPLY_3_4_BRASS_PRESSURE_RELIEF_VALVE_013258,
   REFRIGERANT_FEMALE_HALF_COUPLING_020200,
   REFRIGERANT_FEMALE_HALF_COUPLING_020229,
   HVAC_DUCT_WYE_028808,
@@ -1546,6 +1930,9 @@ export const CUSTOM_SHAPES = {
   HVAC_CONDENSATE_PVC_90_ELBOW_025087,
   HVAC_CONDENSATE_PVC_TEE_025089,
   HVAC_CONDENSATE_PVC_FLEX_ADAPTER_025305,
+  HVAC_BATH_FAN_EXHAUST_DUCT_030549,
+  HVAC_BATH_FAN_ASM_270_DEG_ROTATE_039017,
+  HVAC_4_BATH_EXHAUST_FLANGE_ASM_028101,
 } as const;
 
 export default CUSTOM_SHAPES;

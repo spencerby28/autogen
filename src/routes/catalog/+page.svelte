@@ -6,6 +6,7 @@
   import { partCatalogs } from "$lib/hardcoded/parts-catalog";
   import { CUSTOM_SHAPES } from "$lib/hardcoded/shapes";
   import OperationModal from "$lib/components/pgd/OperationModal.svelte";
+  import PartForm from "$lib/components/catalog/PartForm.svelte";
   import type {
     PartCatalog,
     UngeneratedPart,
@@ -17,20 +18,16 @@
   const csysData = writable<any[]>([]);
   const loading = writable<boolean>(true);
   const error = writable<string | null>(null);
-  const expandedSystems = writable<Record<SystemType, boolean>>({
-    fire: false,
-    electrical: false,
-    hvac: false,
-    plumbing: false,
-    wasteSupply: false,
-    supplyPlumbing: false,
-    hvacRefrigerant: false,
-    hvacDuct: false,
-    hvacCondensate: false,
-  });
+  const expandedSystems = writable<Record<string, boolean>>({});
   const expandedParts = writable<Record<string, boolean>>({});
   const searchQuery = writable<string>("");
-  const selectedSystemFilter = writable<SystemType | "">("");
+  const selectedSystemFilter = writable<string>("");
+
+  // New stores for database-driven parts
+  const dbParts = writable<any[]>([]);
+  const systemTypes = writable<Array<{ value: string; label: string }>>([]);
+  const combinedCatalogs = writable<any[]>([]);
+  const loadingParts = writable<boolean>(false);
 
   // Modal states
   const showFetchModal = writable(false);
@@ -38,15 +35,16 @@
   const fetchingPart = writable<string | null>(null);
   const fetchingPartCsys = writable<Record<string, boolean>>({});
 
-  // CRUD states
-  const showCreateModal = writable(false);
-  const editingPart = writable<UngeneratedPart | null>(null);
+  // CRUD states - updated for new part form
+  const showPartForm = writable(false);
+  const editingPart = writable<any>(null);
+  const showCreateModal = writable(false); // Keep for backward compatibility
 
-  // Filtered catalogs based on search and system filter
+  // Filtered catalogs based on search and system filter - now using combined data
   const filteredCatalogs = derived(
-    [searchQuery, selectedSystemFilter],
-    ([$searchQuery, $selectedSystemFilter]) => {
-      let catalogs = partCatalogs;
+    [combinedCatalogs, searchQuery, selectedSystemFilter],
+    ([$combinedCatalogs, $searchQuery, $selectedSystemFilter]) => {
+      let catalogs = $combinedCatalogs;
 
       // Filter by system type
       if ($selectedSystemFilter) {
@@ -65,9 +63,10 @@
               (part) =>
                 part.name.toLowerCase().includes(query) ||
                 part.description?.toLowerCase().includes(query) ||
-                part.partType.toLowerCase().includes(query) ||
-                part.properties.manufacturer?.toLowerCase().includes(query) ||
-                part.properties.modelNumber?.toLowerCase().includes(query)
+                part.partType?.toLowerCase().includes(query) ||
+                part.properties?.manufacturer?.toLowerCase().includes(query) ||
+                part.properties?.modelNumber?.toLowerCase().includes(query) ||
+                part.tcId?.toLowerCase().includes(query)
             ),
           }))
           .filter((catalog) => catalog.parts.length > 0);
@@ -77,8 +76,14 @@
     }
   );
 
-  // Helper function to get TC ID from part
-  function getPartTcId(part: UngeneratedPart): string | null {
+  // Helper function to get TC ID from part - updated for both hardcoded and DB parts
+  function getPartTcId(part: any): string | null {
+    // For database parts, TC ID is directly available
+    if (part.tcId) {
+      return part.tcId;
+    }
+
+    // For hardcoded parts, check the geometry/shape mapping
     if ((part.geometry as any)?.customShapeId) {
       const shapeId = (part.geometry as any).customShapeId as string;
       const shape = (CUSTOM_SHAPES as Record<string, any>)[shapeId];
@@ -119,6 +124,105 @@
       console.error("[CSYS] Error:", err);
       csysData.set([]);
     }
+  }
+
+  // Fetch database parts
+  async function fetchDbParts() {
+    try {
+      loadingParts.set(true);
+      const response = await fetch("/api/parts-catalog");
+      const result = await response.json();
+
+      if (result.success) {
+        dbParts.set(result.data);
+      } else {
+        console.error("Failed to fetch database parts:", result.error);
+      }
+    } catch (error) {
+      console.error("Error fetching database parts:", error);
+    } finally {
+      loadingParts.set(false);
+    }
+  }
+
+  // Fetch system types
+  async function fetchSystemTypes() {
+    try {
+      const response = await fetch("/api/parts-catalog/system-types");
+      const result = await response.json();
+
+      if (result.success) {
+        systemTypes.set(result.data);
+      } else {
+        console.error("Failed to fetch system types:", result.error);
+      }
+    } catch (error) {
+      console.error("Error fetching system types:", error);
+    }
+  }
+
+  // Combine hardcoded and database parts into catalogs
+  function combinePartsCatalogs(dbPartsList: any[]) {
+    // Start with hardcoded catalogs
+    const combined = [...partCatalogs];
+
+    // Group database parts by system type
+    const dbPartsBySystem = dbPartsList.reduce(
+      (acc, part) => {
+        if (!acc[part.systemType]) {
+          acc[part.systemType] = [];
+        }
+        acc[part.systemType].push({
+          id: `db-${part.id}`,
+          name: part.name,
+          description: part.description,
+          tcId: part.tcId, // Direct TC ID for database parts
+          partType: "database",
+          systemType: part.systemType,
+          source: part.source,
+          properties: {
+            systemType: part.systemType,
+            manufacturer: part.manufacturer,
+            modelNumber: part.modelNumber,
+            specifications: {},
+          },
+          // Minimal geometry for database parts (no complex shapes needed)
+          geometry: { type: "simple", baseSize: { width: 50, height: 50 } },
+          connectionPoints: [],
+          placementConstraints: {
+            snapToGrid: "both",
+            allowedSurfaces: ["floor", "wall", "ceiling"],
+            minimumSpacing: 100,
+            maxConnectionDistance: 1000,
+          },
+          createdBy: part.createdBy,
+          createdAt: part.createdAt,
+          // Store original database record
+          _dbRecord: part,
+        });
+        return acc;
+      },
+      {} as Record<string, any[]>
+    );
+
+    // Add database parts to existing catalogs or create new ones
+    Object.entries(dbPartsBySystem).forEach(([systemType, parts]) => {
+      const existingCatalog = combined.find((c) => c.systemType === systemType);
+
+      if (existingCatalog) {
+        // Add to existing catalog
+        existingCatalog.parts.push(...parts);
+      } else {
+        // Create new catalog for user-defined system types
+        combined.push({
+          systemType,
+          parts,
+          connectionRules: [], // No complex rules for database parts
+        });
+      }
+    });
+
+    return combined;
   }
 
   // Handle fetch CSYS for a specific part
@@ -255,7 +359,7 @@
     }
   }
 
-  // Create new part from existing one
+  // Create new part from existing one (keep for hardcoded parts)
   function duplicatePart(part: UngeneratedPart) {
     const newPart = {
       ...part,
@@ -266,9 +370,68 @@
     showCreateModal.set(true);
   }
 
-  // Get system display name
-  function getSystemDisplayName(systemType: SystemType): string {
-    const names = {
+  // New part form handlers
+  function handleAddPart() {
+    editingPart.set(null);
+    showPartForm.set(true);
+  }
+
+  function handleEditPart(part: any) {
+    // Only allow editing database parts (user-created)
+    if (part.source === "user" || part._dbRecord) {
+      editingPart.set(part._dbRecord || part);
+      showPartForm.set(true);
+    } else {
+      toast.error("Cannot edit hardcoded parts");
+    }
+  }
+
+  function handlePartFormSaved(event: any) {
+    // Refresh data after saving
+    fetchDbParts();
+    toast.success("Part saved successfully");
+  }
+
+  function handlePartFormClose() {
+    editingPart.set(null);
+    showPartForm.set(false);
+  }
+
+  // Delete part handler
+  async function handleDeletePart(part: any) {
+    if (part.source !== "user" && !part._dbRecord) {
+      toast.error("Cannot delete hardcoded parts");
+      return;
+    }
+
+    if (!confirm(`Are you sure you want to delete "${part.name}"?`)) {
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/parts-catalog", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: part._dbRecord?.id || part.id }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        toast.success("Part deleted successfully");
+        fetchDbParts(); // Refresh data
+      } else {
+        toast.error(result.error || "Failed to delete part");
+      }
+    } catch (error) {
+      console.error("Error deleting part:", error);
+      toast.error("Failed to delete part");
+    }
+  }
+
+  // Get system display name - updated to handle custom system types
+  function getSystemDisplayName(systemType: string): string {
+    const names: Record<string, string> = {
       fire: "Fire Safety",
       electrical: "Electrical",
       hvac: "HVAC",
@@ -279,11 +442,21 @@
       hvacDuct: "HVAC Duct",
       hvacCondensate: "HVAC Condensate",
     };
-    return names[systemType] || systemType;
+    return (
+      names[systemType] ||
+      systemType.charAt(0).toUpperCase() + systemType.slice(1)
+    );
+  }
+
+  // Reactive statement to combine data when database parts change
+  $: {
+    const combined = combinePartsCatalogs($dbParts);
+    combinedCatalogs.set(combined);
   }
 
   onMount(async () => {
-    await fetchCsysData();
+    // Load all data in parallel
+    await Promise.all([fetchCsysData(), fetchDbParts(), fetchSystemTypes()]);
     loading.set(false);
   });
 </script>
@@ -301,10 +474,18 @@
       <div class="flex items-center space-x-4">
         <button
           class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          on:click={() => showCreateModal.set(true)}
+          on:click={handleAddPart}
         >
-          Create New Part
+          Add New Part
         </button>
+        {#if $loadingParts}
+          <div class="flex items-center space-x-2 text-gray-500">
+            <div
+              class="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-400"
+            ></div>
+            <span class="text-sm">Loading parts...</span>
+          </div>
+        {/if}
       </div>
     </div>
   </div>
@@ -373,9 +554,9 @@
               class="block rounded-md border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500"
             >
               <option value="">All Systems</option>
-              {#each partCatalogs as catalog}
-                <option value={catalog.systemType}>
-                  {getSystemDisplayName(catalog.systemType)}
+              {#each $systemTypes as type}
+                <option value={type.value}>
+                  {type.label}
                 </option>
               {/each}
             </select>
@@ -595,6 +776,7 @@
                     </td>
                     <td class="px-4 py-3 whitespace-nowrap text-center">
                       <div class="flex items-center justify-center gap-1">
+                        <!-- Copy configuration -->
                         <button
                           class="p-1.5 text-gray-600 hover:text-gray-900 rounded focus:outline-none"
                           title="Copy configuration"
@@ -614,25 +796,71 @@
                             />
                           </svg>
                         </button>
-                        <button
-                          class="p-1.5 text-blue-600 hover:text-blue-800 rounded focus:outline-none"
-                          title="Duplicate part"
-                          on:click={() => duplicatePart(part)}
-                        >
-                          <svg
-                            class="w-4 h-4"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
+
+                        {#if part.source === "user" || part._dbRecord}
+                          <!-- Edit button (database parts only) -->
+                          <button
+                            class="p-1.5 text-green-600 hover:text-green-800 rounded focus:outline-none"
+                            title="Edit part"
+                            on:click={() => handleEditPart(part)}
                           >
-                            <path
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              stroke-width="2"
-                              d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-                            />
-                          </svg>
-                        </button>
+                            <svg
+                              class="w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                              />
+                            </svg>
+                          </button>
+
+                          <!-- Delete button (database parts only) -->
+                          <button
+                            class="p-1.5 text-red-600 hover:text-red-800 rounded focus:outline-none"
+                            title="Delete part"
+                            on:click={() => handleDeletePart(part)}
+                          >
+                            <svg
+                              class="w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                              />
+                            </svg>
+                          </button>
+                        {:else}
+                          <!-- Duplicate button (hardcoded parts only) -->
+                          <button
+                            class="p-1.5 text-blue-600 hover:text-blue-800 rounded focus:outline-none"
+                            title="Duplicate part"
+                            on:click={() => duplicatePart(part)}
+                          >
+                            <svg
+                              class="w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                              />
+                            </svg>
+                          </button>
+                        {/if}
                       </div>
                     </td>
                   </tr>
@@ -836,7 +1064,16 @@
   }}
 />
 
-<!-- Create/Edit Part Modal (placeholder) -->
+<!-- New Part Form Modal -->
+<PartForm
+  bind:show={$showPartForm}
+  editingPart={$editingPart}
+  systemTypes={$systemTypes}
+  on:saved={handlePartFormSaved}
+  on:close={handlePartFormClose}
+/>
+
+<!-- Create/Edit Part Modal (placeholder - kept for backward compatibility) -->
 {#if $showCreateModal}
   <div
     class="fixed inset-0 bg-black/30 flex items-center justify-center z-50"

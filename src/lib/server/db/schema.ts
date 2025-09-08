@@ -137,3 +137,33 @@ export const templateProjects = pgTable("template_projects", {
   // Metadata
   notes: text("notes"),
 });
+
+// Simplified parts catalog table - focus on core functionality
+export const partsCatalog = pgTable("parts_catalog", {
+  id: serial("id").primaryKey(),
+
+  // Core fields - what really matters
+  tcId: varchar("tc_id", { length: 10 }).notNull(), // TC ID for CSYS fetching
+  name: varchar("name", { length: 200 }).notNull(), // Part name
+  systemType: varchar("system_type", { length: 50 }).notNull(), // fire, electrical, hvac, etc.
+  description: varchar("description", { length: 500 }),
+
+  // User & source tracking
+  createdBy: varchar("created_by", { length: 100 }), // User who added this part
+  source: varchar("source", { length: 20 }).notNull().default("user"), // "hardcoded" or "user"
+
+  // Optional metadata (keep it simple)
+  manufacturer: varchar("manufacturer", { length: 100 }),
+  modelNumber: varchar("model_number", { length: 100 }),
+
+  // CSYS relationship (foreign key to existing csys table)
+  csysItemId: varchar("csys_item_id", { length: 6 }), // Links to csys.itemId when available
+
+  // Standard fields
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  active: boolean("active").notNull().default(true),
+
+  // Notes for additional info
+  notes: text("notes"),
+});

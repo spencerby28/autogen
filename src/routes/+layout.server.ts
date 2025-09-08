@@ -3,8 +3,9 @@ import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async ({ fetch, url }) => {
   // Redirect root path to /proj
-  if (url.pathname === "/") {
-    throw redirect(302, "/projects");
+  // Redirect /projects to /template-projects unless override=true is present in the query
+  if (url.pathname === "/projects" && url.searchParams.get("override") !== "true") {
+    throw redirect(302, "/template-projects");
   }
 
   try {

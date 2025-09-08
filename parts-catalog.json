@@ -1,0 +1,674 @@
+[
+  {
+    "id": 1,
+    "tc_id": "033151",
+    "name": "Fire Sprinkler Head",
+    "system_type": "fire"
+  },
+  {
+    "id": 2,
+    "tc_id": "033028",
+    "name": "Fire Riser",
+    "system_type": "fire"
+  },
+  {
+    "id": 3,
+    "tc_id": "028244",
+    "name": "T-Junction",
+    "system_type": "fire"
+  },
+  {
+    "id": 4,
+    "tc_id": "028241",
+    "name": "90° Elbow",
+    "system_type": "fire"
+  },
+  {
+    "id": 5,
+    "tc_id": "028246",
+    "name": "ADAPTER SCH80 S X FPT ADAPTER",
+    "system_type": "fire"
+  },
+  {
+    "id": 6,
+    "tc_id": "009949",
+    "name": "3\" ABS Female Threaded Adapter",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 7,
+    "tc_id": "009961",
+    "name": "3\" ABS MIPT Plug",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 8,
+    "tc_id": "009979",
+    "name": "3\" x 3\" x 3\" ABS Sanitary Tee",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 9,
+    "tc_id": "009958",
+    "name": "2\" ABS P-Trap with cleanout",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 10,
+    "tc_id": "009909",
+    "name": "2\" ABS 45° Elbow",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 11,
+    "tc_id": "010003",
+    "name": "3\" x 3\" x 2\" ABS WYE",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 12,
+    "tc_id": "009976",
+    "name": "2\" x 2\" x 2\" ABS Sanitary Tee",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 13,
+    "tc_id": "009948",
+    "name": "2\" ABS Female Threaded Adapter",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 14,
+    "tc_id": "009960",
+    "name": "2\" ABS MIPT Plug",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 15,
+    "tc_id": "009910",
+    "name": "3\" ABS 45° Elbow",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 16,
+    "tc_id": "009930",
+    "name": "3\" x 3\" x 3\" ABS Combi",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 17,
+    "tc_id": "009952",
+    "name": "3\" ABS Long 90° Elbow",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 18,
+    "tc_id": "033478",
+    "name": "3\" Clamping Hanger ASM Tall",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 19,
+    "tc_id": "012722",
+    "name": "2\" Clamping Hanger ASSEM",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 20,
+    "tc_id": "038985",
+    "name": "2\" ABS HXH 90 Elbow",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 21,
+    "tc_id": "009933",
+    "name": "2\" ABS Coupling",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 22,
+    "tc_id": "009934",
+    "name": "3\" ABS Coupling",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 23,
+    "tc_id": "031211",
+    "name": "ABS DWV ADJ CLOSET FLANGE, 4 X 3",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 24,
+    "tc_id": "023502",
+    "name": "1/4in PVC TOILET FLANGE SPACER",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 25,
+    "tc_id": "017116",
+    "name": "6\" Flanged Sealing Grommet ASM",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 26,
+    "tc_id": "025106",
+    "name": "2\" PVC FLEX 90 ELBOW",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 27,
+    "tc_id": "029229",
+    "name": "Stand Off Two Hole Strap, 3/4\" CPVC Pipe",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 28,
+    "tc_id": "029228",
+    "name": "Ball Valve, 3/4\" CPVC, Slip Slip",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 29,
+    "tc_id": "025489",
+    "name": "3/4\" S x MIPT CPVC Adapter",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 30,
+    "tc_id": "025099",
+    "name": "3/4\" CPVC 90 Elbow",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 31,
+    "tc_id": "025098",
+    "name": "3/4\" CPVC Tee",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 32,
+    "tc_id": "037283",
+    "name": "Vacuum Breaker Hose Connection, Watts LF8",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 33,
+    "tc_id": "033131",
+    "name": "Hose Bibb, 3/4\" MIPT",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 34,
+    "tc_id": "010491",
+    "name": "1/2\" ProPEX Elbow ASM",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 35,
+    "tc_id": "025105",
+    "name": "3/4\" FIPT x S CPVC Adapter",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 36,
+    "tc_id": "028403",
+    "name": "3/4\" ProPEX x 3/4\" CPVC Brass Adapter ASM",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 37,
+    "tc_id": "010546",
+    "name": "3/4\" x 3/4\" x 1/2\" ProPEX Reducing Tee ASM",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 38,
+    "tc_id": "010558",
+    "name": "3/4\" x 1/2\" x 1/2\" PRO Pex Reducing Tee ASM",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 39,
+    "tc_id": "039010",
+    "name": "Hose Bibb with Vacuum Breaker, 3/4\" MIPT, ASM",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 40,
+    "tc_id": "039046",
+    "name": "WATER HEATER SUPPLY CONX ASM",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 41,
+    "tc_id": "039044",
+    "name": "TW-5 THERMAL EXPANSION TANK, RIGHT ASM",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 42,
+    "tc_id": "013258",
+    "name": "3/4\" BRASS PRESSURE RELIEF VALVE",
+    "system_type": "supplyPlumbing"
+  },
+  {
+    "id": 43,
+    "tc_id": "020200",
+    "name": "5505-04B-06 FEMALE HALF COUPLING, 1/4\"",
+    "system_type": "hvacRefrigerant"
+  },
+  {
+    "id": 44,
+    "tc_id": "020229",
+    "name": "5505-08B-08 FEMALE HALF COUPLING, 1/2\"",
+    "system_type": "hvacRefrigerant"
+  },
+  {
+    "id": 45,
+    "tc_id": "028808",
+    "name": "DUCT, WYE, 6\"X4\"X4\"",
+    "system_type": "hvacDuct"
+  },
+  {
+    "id": 46,
+    "tc_id": "038731",
+    "name": "DUCT SPLICE COLLAR, 6\"",
+    "system_type": "hvacDuct"
+  },
+  {
+    "id": 47,
+    "tc_id": "031422",
+    "name": "PANASONIC ERV MOUNTING ASM, BC2.1, TALL",
+    "system_type": "hvacDuct"
+  },
+  {
+    "id": 48,
+    "tc_id": "018439",
+    "name": "ERV FILTRATION SLOT SHEET METAL, ASM",
+    "system_type": "hvacDuct"
+  },
+  {
+    "id": 49,
+    "tc_id": "027552",
+    "name": "6\" ROOF EXHAUST FLANGE ASM",
+    "system_type": "hvacDuct"
+  },
+  {
+    "id": 50,
+    "tc_id": "029124",
+    "name": "DIFFUSER ASSEM, ERV, WIDE SLOT, 4IN DUCT, AIR INLINE",
+    "system_type": "hvacDuct"
+  },
+  {
+    "id": 51,
+    "tc_id": "029554",
+    "name": "HAVACO QC START COLLAR ASM, 6 IN",
+    "system_type": "hvacDuct"
+  },
+  {
+    "id": 52,
+    "tc_id": "039013",
+    "name": "12K MINISPLIT PERP ASM",
+    "system_type": "hvacDuct"
+  },
+  {
+    "id": 53,
+    "tc_id": "030549",
+    "name": "BATH FAN EXHAUST DUCT",
+    "system_type": "hvacDuct"
+  },
+  {
+    "id": 54,
+    "tc_id": "039017",
+    "name": "BATH FAN ASM 270 DEG ROTATE",
+    "system_type": "hvacDuct"
+  },
+  {
+    "id": 55,
+    "tc_id": "028101",
+    "name": "4\" BATH EXHAUST FLANGE ASM",
+    "system_type": "hvacDuct"
+  },
+  {
+    "id": 56,
+    "tc_id": "026364",
+    "name": "3/4\" PVC COUPLING",
+    "system_type": "hvacCondensate"
+  },
+  {
+    "id": 57,
+    "tc_id": "025087",
+    "name": "3/4\" PVC 90 Elbow",
+    "system_type": "hvacCondensate"
+  },
+  {
+    "id": 58,
+    "tc_id": "025089",
+    "name": "3/4\" PVC Tee",
+    "system_type": "hvacCondensate"
+  },
+  {
+    "id": 59,
+    "tc_id": "025305",
+    "name": "3/4\" PVC Flex Straight Adapter",
+    "system_type": "hvacCondensate"
+  },
+  {
+    "id": 1,
+    "tc_id": "028444",
+    "name": "Example",
+    "system_type": "newSystem"
+  },
+  {
+    "id": 2,
+    "tc_id": "032736",
+    "name": "name12",
+    "system_type": "newSystem"
+  },
+  {
+    "id": 4,
+    "tc_id": "033270",
+    "name": "Wall Tile Asm, 1G00",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 5,
+    "tc_id": "029430",
+    "name": "Hpanel Roof Vent Asm, Laundry, S1",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 6,
+    "tc_id": "025712",
+    "name": "Hpanel Joist Edge Trim",
+    "system_type": "Hsystem Roof"
+  },
+  {
+    "id": 7,
+    "tc_id": "033664",
+    "name": "Smoke Detector Components Asm",
+    "system_type": "Ceiling"
+  },
+  {
+    "id": 8,
+    "tc_id": "029424",
+    "name": "Waste Vent Asm, Slate Gray",
+    "system_type": "Roofing"
+  },
+  {
+    "id": 3,
+    "tc_id": "009430",
+    "name": "sss",
+    "system_type": "newSystem"
+  },
+  {
+    "id": 9,
+    "tc_id": "029421",
+    "name": "Roof Vent T-Top, 6in Duct, Slate Gray TPO",
+    "system_type": "Roofing"
+  },
+  {
+    "id": 10,
+    "tc_id": "029422",
+    "name": "Roof Vent T-Top, 4in Duct, Slate Gray TPo",
+    "system_type": "Roofing"
+  },
+  {
+    "id": 11,
+    "tc_id": "033124",
+    "name": "Diffuser Assem, ERV, Wide Slot, 4in Duct, Air Reverse",
+    "system_type": "Ceiling"
+  },
+  {
+    "id": 12,
+    "tc_id": "029124",
+    "name": "Diffuser Assem, ERV, Wide Slot, 4in Duct, Air Inline",
+    "system_type": "Ceiling"
+  },
+  {
+    "id": 13,
+    "tc_id": "031640",
+    "name": "Diffuser Assem, Bath Fan, Wide Slot, 4in Duct, Air Reverse",
+    "system_type": "Ceiling"
+  },
+  {
+    "id": 14,
+    "tc_id": "029590",
+    "name": "Diffuser Assem, Supply, Wide Slot, 6in QC Duct, Air Reverse",
+    "system_type": "Ceiling"
+  },
+  {
+    "id": 15,
+    "tc_id": "029593",
+    "name": "Diffuser Assem, Supply, Wide Slot, 6in QC Duct, Air Inline",
+    "system_type": "Ceiling"
+  },
+  {
+    "id": 16,
+    "tc_id": "029125",
+    "name": "DIFFUSER ASSEM, BATH FAN, WIDE SLOT, 4IN DUCT, AIR INLINE",
+    "system_type": "Ceiling"
+  },
+  {
+    "id": 17,
+    "tc_id": "033280",
+    "name": "Wall Tile Asm, 1g00, NA, SG",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 18,
+    "tc_id": "033271",
+    "name": "Wall Tile Asm, 1g20",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 19,
+    "tc_id": "033276",
+    "name": "Wall Tile Asm, 1g00, Out, SG",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 20,
+    "tc_id": "033264",
+    "name": "Wall Tile Asm, 0g16",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 21,
+    "tc_id": "033268",
+    "name": "Wall Tile Asm, 0g40",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 22,
+    "tc_id": "033281",
+    "name": "Wall Tile Asm, 1g00, NA, DG",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 23,
+    "tc_id": "033284",
+    "name": "Wall Tile Asm, 1g00, Out, NA",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 24,
+    "tc_id": "033550",
+    "name": "Wall Tile Asm, 1g00, Mech Right",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 25,
+    "tc_id": "034208",
+    "name": "Wall Tile Asm, 1g20, Out, SG - Left",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 27,
+    "tc_id": "034266",
+    "name": "Wall Tile Asm, 1g20, Out, SG - Right",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 28,
+    "tc_id": "037178",
+    "name": "Wall Tile Asm, 0g15",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 29,
+    "tc_id": "031739",
+    "name": "Corner Bead, Inside",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 30,
+    "tc_id": "031740",
+    "name": "Corner Bead, Outside",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 31,
+    "tc_id": "031744",
+    "name": "Drywall L-bead, Vertical, 2765",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 32,
+    "tc_id": "031749",
+    "name": "Drywall Joint Tape",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 26,
+    "tc_id": "034265",
+    "name": "Wall Tile Asm, 1g20, Out, NA - Right",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 33,
+    "tc_id": "009977",
+    "name": "2\"X2\"X2\" ABS Street Sanitary Tee",
+    "system_type": "wasteSupply"
+  },
+  {
+    "id": 34,
+    "tc_id": "031743",
+    "name": "Drywall L-Bead, 3048",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 35,
+    "tc_id": "031745",
+    "name": "Drywall L-Bead, 837",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 36,
+    "tc_id": "031746",
+    "name": "Drywall L-Bead, 627",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 37,
+    "tc_id": "031747",
+    "name": "Drywall L-Bead, 210",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 38,
+    "tc_id": "031750",
+    "name": "Drywall L-Bead, 1257",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 39,
+    "tc_id": "031751",
+    "name": "Drywall L-Bead, 1470",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 40,
+    "tc_id": "031752",
+    "name": "Drywall L-Bead, 1065",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 41,
+    "tc_id": "031753",
+    "name": "Drywall L-Bead, 745",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 42,
+    "tc_id": "031754",
+    "name": "Drywall L-Bead, 522",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 43,
+    "tc_id": "037448",
+    "name": "Drywall L-Bead, 2730",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 44,
+    "tc_id": "037449",
+    "name": "Drywall L-Bead, 1680",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 45,
+    "tc_id": "037450",
+    "name": "Drywall L-Bead, 1992",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 46,
+    "tc_id": "037451",
+    "name": "Drywall L-Bead, 600",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 47,
+    "tc_id": "037452",
+    "name": "Drywall L-Bead, 1230",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 48,
+    "tc_id": "037453",
+    "name": "Drywall L-Bead, 2310",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 49,
+    "tc_id": "037521",
+    "name": "Drywall L-Bead, 2415",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 50,
+    "tc_id": "037522",
+    "name": "Drywall L-Bead, 3000",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 51,
+    "tc_id": "039235",
+    "name": "Wall Tile Asm, 1g00, Laundry Left",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 52,
+    "tc_id": "039245",
+    "name": "Wall Tile Thermostat Asm, 1g20, Out, SG-Right",
+    "system_type": "Wall Tile"
+  },
+  {
+    "id": 53,
+    "tc_id": "034002",
+    "name": "Wall Tile Thermostat Asm, 1g00, NA, SG",
+    "system_type": "Wall Tile"
+  }
+]

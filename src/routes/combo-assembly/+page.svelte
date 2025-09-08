@@ -24,6 +24,11 @@
     ($page) => $page.url.searchParams.get("project") || null
   );
 
+  const planIdParam = derived(
+    page,
+    ($page) => $page.url.searchParams.get("planId") || null
+  );
+
   const comboAssemblyParam = derived(
     page,
     ($page) => $page.url.searchParams.get("combo") || null
@@ -200,8 +205,13 @@
           </span>
         {/if}
         <a
-          href="/pgd{$currentProject
-            ? `?project=${$currentProject.projectId}`
+          href="/pgd{$currentProject || $planIdParam
+            ? `?${new URLSearchParams({
+                ...($currentProject?.projectId && {
+                  project: $currentProject.projectId,
+                }),
+                ...($planIdParam && { planId: $planIdParam }),
+              }).toString()}`
             : ''}"
           class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors"
         >

@@ -126,6 +126,15 @@
               >
                 Catalog
               </a>
+              <a
+                href="/config-viewer"
+                class="px-3 py-2 text-sm font-medium rounded-md transition-colors {$page
+                  .url.pathname === '/config-viewer'
+                  ? 'bg-blue-100 text-blue-700'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'}"
+              >
+                Config Viewer
+              </a>
             </nav>
           </div>
           <div class="flex items-center space-x-4">

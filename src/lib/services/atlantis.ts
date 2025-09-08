@@ -4,7 +4,7 @@ export async function getPartProperties(
   properties: string[] = ["csys"]
 ) {
   try {
-    const response = await fetch("/api/atlantis/part-properties", {
+    const response = await fetch("/api/atlantis/nx/part-properties", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

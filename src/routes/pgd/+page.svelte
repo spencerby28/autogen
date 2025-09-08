@@ -43,6 +43,7 @@
     projects: allProjects,
     planId: serverPlanId,
     project: serverProjectId,
+    runId: serverRunId,
   } = data;
 
   // Use shared stores but keep local aliases for backwards compatibility
@@ -79,9 +80,26 @@
     ($page) => $page.url.searchParams.get("planId") || null
   );
 
+  // Optional run id param for direct run ID entry
+  const runIdParam = derived(
+    page,
+    ($page) => $page.url.searchParams.get("runid") || null
+  );
+
   // Template mode: hide selectors when planId param is present
   const isTemplateMode = derived([planIdParam], ([$planIdParam]) =>
     Boolean($planIdParam)
+  );
+
+  // Run ID mode: hide selectors when runid param is present
+  const isRunIdMode = derived([runIdParam], ([$runIdParam]) =>
+    Boolean($runIdParam)
+  );
+
+  // Hide selectors in either template mode or runId mode
+  const shouldHideSelectors = derived(
+    [isTemplateMode, isRunIdMode],
+    ([$isTemplateMode, $isRunIdMode]) => $isTemplateMode || $isRunIdMode
   );
 
   // Derived store for current project data
@@ -89,6 +107,18 @@
     if (!$projectIdParam) return null;
     return allProjects.find((p) => p.projectId === $projectIdParam) || null;
   });
+
+  // Derived store for current project plan data
+  const currentProjectPlan = derived(
+    [selectedProjectPlanId, projectPlans],
+    ([$selectedProjectPlanId, $projectPlans]) => {
+      if (!$selectedProjectPlanId || !$projectPlans) return null;
+      return $projectPlans.find((p) => p.id === $selectedProjectPlanId) || null;
+    }
+  );
+
+  // State for showing/hiding run ID
+  let showRunId = $state(false);
 
   // Add template project state and Template Mode toggle
   const templateProject = writable<import("$lib/types").TemplateProject | null>(
@@ -676,6 +706,7 @@
             id: key,
             name: key,
             runId,
+            content: value?.content, // Include full content for buildTag access
           };
         }
       );
@@ -904,7 +935,14 @@
     // Determine project ID from server data or URL params
     const targetProjectId = serverProjectId || get(projectIdParam);
 
-    console.log("[PGD] Initializing with:", { targetPlanId, targetProjectId });
+    // Use server-provided runId if available, otherwise use URL param
+    const targetRunId = serverRunId || get(runIdParam);
+
+    console.log("[PGD] Initializing with:", {
+      targetPlanId,
+      targetProjectId,
+      targetRunId,
+    });
 
     await Promise.all([
       fetchProductGroups(),
@@ -925,6 +963,12 @@
     // Set current project if provided
     if (targetProjectId) {
       currentProjectId.set(targetProjectId);
+    }
+
+    // Set override run ID if provided
+    if (targetRunId) {
+      selectedRunIdStore.set(targetRunId);
+      console.log("[PGD] Pre-set override run ID:", targetRunId);
     }
 
     // Initialise missing-CSYS filter based on URL or project context
@@ -2003,15 +2047,65 @@
         <h1 class="text-4xl font-cover text-gray-900 mb-2 text-center">
           {$currentProject.projectId.toUpperCase()}
         </h1>
-        {#if $selectedRunIdStore}
+        {#if $currentProjectPlan?.content?.buildTag}
+          <button
+            class="inline-flex items-center px-3 py-1 rounded-md text-sm font-cover bg-purple-100 text-purple-800 hover:bg-purple-200 transition-colors cursor-pointer"
+            on:click={() => (showRunId = !showRunId)}
+          >
+            <svg
+              class="w-4 h-4 mr-1.5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
+              ></path>
+            </svg>
+            {$currentProjectPlan.content.buildTag}
+          </button>
+          {#if showRunId}
+            <div class="text-center mt-2 space-y-2">
+              {#if $selectedRunIdStore}
+                <div class="text-sm text-gray-600">
+                  Run ID: {$selectedRunIdStore}
+                </div>
+              {/if}
+              <a
+                href="https://work3.buildcover.com/project/{$currentProject.projectId.toUpperCase()}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center px-3 py-1 rounded-md text-sm font-cover bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors"
+              >
+                <svg
+                  class="w-4 h-4 mr-1.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                  ></path>
+                </svg>
+                Open in WorkHub
+              </a>
+            </div>
+          {/if}
+        {:else if $selectedRunIdStore}
           <div class="text-sm text-gray-600 text-center">
             Run ID: {$selectedRunIdStore}
           </div>
         {/if}
       {/if}
 
-      <!-- Controls Section - Hidden in template mode -->
-      {#if !$isTemplateMode}
+      <!-- Controls Section - Hidden in template mode or runId mode -->
+      {#if !$shouldHideSelectors}
         <div class="flex items-center space-x-4 mt-4">
           <!-- Run Selector Component -->
           <!-- <div class="flex items-center space-x-2">

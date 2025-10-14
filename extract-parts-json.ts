@@ -41,3 +41,12 @@ console.log(`Exported ${partsData.length} parts to parts-catalog.json`);
 
 // Also output to console
 console.log(jsonOutput);
+
+
+
+
+
+
+
+
+

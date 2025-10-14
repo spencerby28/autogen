@@ -54,6 +54,12 @@
       >
         <span>Combo Assembly</span>
       </Command.Item>
+      <Command.Item
+        value="Pipe - Assembly Generator"
+        onSelect={() => handleNavigation("/pipe")}
+      >
+        <span>🚀 Pipe - Assembly Generator</span>
+      </Command.Item>
       <Command.Item value="Home" onSelect={() => handleNavigation("/")}>
         <span>Home</span>
       </Command.Item>

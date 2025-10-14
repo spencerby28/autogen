@@ -168,6 +168,7 @@
   // Store for tracking usage counts (using shared store)
 
   // Derived store to track configuration usage (exact matches only)
+  // DISABLED: Part recipe functionality commented out - treating all as direct usage
   const configUsageCounts = derived(runData, ($runData) => {
     const counts: Record<
       string,
@@ -202,7 +203,8 @@
           counts[key].directItems.push(output.properties.name);
         }
 
-        // Check productGroups within partRecipe children
+        // RESTORED: Process former part recipe children as direct configurations
+        // Now treating part recipe children as standalone direct configurations
         const recipeChildren = output.properties?.partRecipe?.children;
         if (Array.isArray(recipeChildren)) {
           recipeChildren.forEach((child: any) => {
@@ -219,11 +221,12 @@
                   partRecipeItems: [],
                 };
               counts[key].total += 1;
-              counts[key].partRecipe += 1;
+              counts[key].direct += 1; // NOW TREATING AS DIRECT USAGE
               counts[key].items.push(
                 child.properties?.name || output.properties?.name
               );
-              counts[key].partRecipeItems.push(
+              counts[key].directItems.push(
+                // NOW ADDING TO DIRECT ITEMS
                 child.properties?.name || output.properties?.name
               );
             }
@@ -284,7 +287,8 @@
       // Further filter by search query
       const lowerQuery = $searchQuery.toLowerCase().trim();
       return filtered.filter(([name, data]) => {
-        const searchableContent = [
+        // Basic searchable content (existing functionality)
+        const basicSearchableContent = [
           name,
           data.content?.description,
           data.content?.system,
@@ -292,7 +296,34 @@
           data.createdBy,
         ].map((item) => (item || "").toLowerCase());
 
-        return searchableContent.some((content) =>
+        // Template assembly name searchable content (new functionality)
+        const templateAssemblyContent = [];
+
+        // If product group has a combo assembly mapping
+        if (data.content?.comboAssembly) {
+          const comboKey = data.content.comboAssembly;
+          const comboName = data.content.comboAssemblyName;
+
+          // Add the combo key itself
+          templateAssemblyContent.push(comboKey.toLowerCase());
+
+          // Add the resolved combo assembly name
+          const resolvedName = resolveComboAssemblyName(comboKey, comboName);
+          templateAssemblyContent.push(resolvedName.toLowerCase());
+
+          // Add the custom combo name if provided
+          if (comboName) {
+            templateAssemblyContent.push(comboName.toLowerCase());
+          }
+        }
+
+        // Combine all searchable content
+        const allSearchableContent = [
+          ...basicSearchableContent,
+          ...templateAssemblyContent,
+        ];
+
+        return allSearchableContent.some((content) =>
           content.includes(lowerQuery)
         );
       });
@@ -1200,18 +1231,27 @@
   // Modify build assembly function
   async function handleBuildAssembly(groupName: string, groupData: any) {
     try {
-      // Get configurations used DIRECTLY in the run (not in part recipes)
-      const directlyUsedConfigs = new Set();
+      // RESTORED: Include former part recipe configurations as buildable
+      // Get all configurations used in the run (direct + former part recipe children)
+      const usedConfigs = new Set();
       $runData?.data?.data?.outputs?.forEach((output: any) => {
-        // Only check direct productGroup, skip partRecipe children
         if (output.properties?.productGroup?.itemRevision) {
-          directlyUsedConfigs.add(output.properties.productGroup.itemRevision);
+          usedConfigs.add(output.properties.productGroup.itemRevision);
+        }
+        // RESTORED: Include part recipe children as buildable configurations
+        const recipeChildren = output.properties?.partRecipe?.children;
+        if (Array.isArray(recipeChildren)) {
+          recipeChildren.forEach((child: any) => {
+            if (child.properties?.productGroup?.itemRevision) {
+              usedConfigs.add(child.properties.productGroup.itemRevision);
+            }
+          });
         }
       });
 
-      // Prepare items for the modal, but only those used directly in the run
+      // Prepare items for the modal - now includes all used configurations
       const items = Object.entries(groupData.content.configurations)
-        .filter(([configId, _]) => directlyUsedConfigs.has(configId))
+        .filter(([configId, _]) => usedConfigs.has(configId))
         .map(([configId, config]: [string, any]) => {
           const itemId = extractItemIdFromKey(configId);
           const pgRevision = extractRevisionFromKey(configId);
@@ -1245,23 +1285,10 @@
         });
 
       if (items.length === 0) {
-        // Check if there are any configs used only in part recipes
-        const recipeOnlyConfigs = Object.entries(
-          groupData.content.configurations
-        ).filter(([configId, _]) => {
-          const usage = $configUsageCounts[configId];
-          return usage && usage.partRecipe > 0 && usage.direct === 0;
-        });
-
-        if (recipeOnlyConfigs.length > 0) {
-          toast.error(
-            `This product group is only used within part recipes (${recipeOnlyConfigs.length} configs). Part recipes will build their own assemblies.`
-          );
-        } else {
-          toast.error(
-            "No configurations from this product group are used directly in the run"
-          );
-        }
+        // DISABLED: Part recipe filtering - simplified error message
+        toast.error(
+          "No configurations from this product group are used in the run"
+        );
         return;
       }
 
@@ -1664,7 +1691,8 @@
         processProductGroup(pgOut, merged, out);
       }
 
-      // Process productGroups within partRecipe children
+      // RESTORED: Process former part recipe children as standalone configurations
+      // Now treating part recipe children as standalone direct configurations
       const recipeChildren = out?.properties?.partRecipe?.children;
       if (Array.isArray(recipeChildren)) {
         recipeChildren.forEach((child) => {
@@ -2230,7 +2258,7 @@
               <input
                 type="text"
                 bind:value={$searchQuery}
-                placeholder="Search product groups..."
+                placeholder="Search product groups & template assemblies..."
                 class="block w-full rounded-md border-gray-300 pl-3 pr-10 focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
               />
               {#if $searchQuery}
@@ -2708,82 +2736,9 @@
                   <tr class="bg-gray-50">
                     <td colspan="8" class="px-6 py-4">
                       <div class="space-y-4">
-                        <!-- Usage Breakdown (only show if there's both direct and recipe usage) -->
-                        {#if $usageCounts[name] && $usageCounts[name].direct > 0 && $usageCounts[name].partRecipe > 0}
-                          <div
-                            class="bg-yellow-50 border border-yellow-200 rounded p-3"
-                          >
-                            <h4
-                              class="text-sm font-medium text-yellow-900 mb-2"
-                            >
-                              Usage Breakdown
-                            </h4>
-                            <div class="flex items-center gap-4 text-sm">
-                              <div class="flex items-center gap-2">
-                                <span
-                                  class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800"
-                                >
-                                  {$usageCounts[name].direct} Direct
-                                </span>
-                                <span class="text-gray-600">
-                                  Will be included in builds
-                                </span>
-                              </div>
-                              <div class="flex items-center gap-2">
-                                <span
-                                  class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-orange-100 text-orange-800"
-                                >
-                                  {$usageCounts[name].partRecipe} Recipe
-                                </span>
-                                <span class="text-gray-600">
-                                  Consumed by part recipes
-                                </span>
-                              </div>
-                            </div>
-                            {#if $usageCounts[name].directItems?.size > 0}
-                              <div class="mt-2 text-xs text-gray-600">
-                                <span class="font-medium">Direct items:</span>
-                                {Array.from(
-                                  $usageCounts[name].directItems
-                                ).join(", ")}
-                              </div>
-                            {/if}
-                            {#if $usageCounts[name].partRecipeItems.size > 0}
-                              <div class="mt-1 text-xs text-gray-600">
-                                <span class="font-medium">Recipe items:</span>
-                                {Array.from(
-                                  $usageCounts[name].partRecipeItems
-                                ).join(", ")}
-                              </div>
-                            {/if}
-                          </div>
-                        {:else if $usageCounts[name] && $usageCounts[name].partRecipe > 0 && $usageCounts[name].direct === 0}
-                          <div
-                            class="bg-orange-50 border border-orange-200 rounded p-3"
-                          >
-                            <div class="flex items-center gap-2">
-                              <svg
-                                class="w-4 h-4 text-orange-600"
-                                fill="currentColor"
-                                viewBox="0 0 20 20"
-                              >
-                                <path
-                                  fill-rule="evenodd"
-                                  d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                                  clip-rule="evenodd"
-                                />
-                              </svg>
-                              <span class="text-sm font-medium text-orange-900">
-                                Recipe Only - This product group is only used
-                                within part recipes
-                              </span>
-                            </div>
-                            <div class="mt-1 text-xs text-orange-700">
-                              Part recipes will build their own assemblies.
-                              Direct build is not available.
-                            </div>
-                          </div>
-                        {/if}
+                        <!-- DISABLED: Usage Breakdown - Part recipe functionality removed -->
+                        <!-- Usage breakdown and recipe-only warnings commented out -->
+                        <!-- All product groups are now treated as directly buildable -->
 
                         <!-- Assemblies for this product group -->
                         {#if getAssembliesForProductGroup(name).length > 0}
@@ -3469,23 +3424,8 @@
                                                 .total}× in {$currentProject?.projectId.toUpperCase() ||
                                                 "project"}
                                             </span>
-                                            {#if $configUsageCounts[configId].direct > 0 && $configUsageCounts[configId].partRecipe > 0}
-                                              <span
-                                                class="text-[10px] text-gray-500"
-                                              >
-                                                ({$configUsageCounts[configId]
-                                                  .direct} direct,
-                                                {$configUsageCounts[configId]
-                                                  .partRecipe} recipe)
-                                              </span>
-                                            {:else if $configUsageCounts[configId].partRecipe > 0}
-                                              <span
-                                                class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-orange-100 text-orange-800"
-                                                title="Only used in part recipes - will not be built directly"
-                                              >
-                                                recipe only
-                                              </span>
-                                            {/if}
+                                            <!-- DISABLED: Part recipe indicators removed -->
+                                            <!-- All configurations now treated as direct usage -->
                                           {/if}
                                         </h5>
                                         <p class="text-xs text-gray-600 mt-0.5">
@@ -3683,24 +3623,14 @@
                                                 <div
                                                   class="text-xs text-blue-600 mt-1"
                                                 >
-                                                  Direct items ({$configUsageCounts[
+                                                  Items ({$configUsageCounts[
                                                     configId
                                                   ].direct}): {$configUsageCounts[
                                                     configId
                                                   ].directItems.join(", ")}
                                                 </div>
                                               {/if}
-                                              {#if $configUsageCounts[configId].partRecipe > 0}
-                                                <div
-                                                  class="text-xs text-orange-600 mt-1"
-                                                >
-                                                  Recipe items ({$configUsageCounts[
-                                                    configId
-                                                  ].partRecipe}): {$configUsageCounts[
-                                                    configId
-                                                  ].partRecipeItems.join(", ")}
-                                                </div>
-                                              {/if}
+                                              <!-- DISABLED: Part recipe items display removed -->
                                             </div>
                                           </div>
                                         </div>
@@ -3798,12 +3728,7 @@
                                             >By Filename ({filename}):</span
                                           >
                                           {$usageCounts[filename].total} total uses
-                                          {#if $usageCounts[filename].direct > 0 && $usageCounts[filename].partRecipe > 0}
-                                            ({$usageCounts[filename].direct} direct,
-                                            {$usageCounts[filename].partRecipe} recipe)
-                                          {:else if $usageCounts[filename].partRecipe > 0}
-                                            (all from recipes)
-                                          {/if}
+                                          <!-- DISABLED: Part recipe breakdown removed -->
                                         </div>
                                       {/if}
                                       <!-- By Configuration -->
@@ -3817,19 +3742,7 @@
                                               • {config.properties.configName}: {$configUsageCounts[
                                                 configId
                                               ].total} uses
-                                              {#if $configUsageCounts[configId].direct > 0 && $configUsageCounts[configId].partRecipe > 0}
-                                                <span class="text-[10px]">
-                                                  ({$configUsageCounts[configId]
-                                                    .direct} direct, {$configUsageCounts[
-                                                    configId
-                                                  ].partRecipe} recipe)
-                                                </span>
-                                              {:else if $configUsageCounts[configId].partRecipe > 0}
-                                                <span
-                                                  class="text-[10px] text-orange-600"
-                                                  >(recipe only)</span
-                                                >
-                                              {/if}
+                                              <!-- DISABLED: Part recipe breakdown removed -->
                                             </div>
                                           {/if}
                                         {/each}

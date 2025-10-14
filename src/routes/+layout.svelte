@@ -95,8 +95,8 @@
 {:else}
   <!-- Main application layout for authenticated users -->
   <div class="min-h-screen flex flex-col">
-    <!-- Navigation Header (hidden on viewer and playground pages) -->
-    {#if !$page.url.pathname.startsWith("/viewer") && !$page.url.pathname.startsWith("/playground")}
+    <!-- Navigation Header (hidden on viewer, playground, and pipe pages) -->
+    {#if !$page.url.pathname.startsWith("/viewer") && !$page.url.pathname.startsWith("/playground") && !$page.url.pathname.startsWith("/pipe")}
       <header
         class="bg-white sticky top-0 z-10 opacity-80 border-b border-gray-200"
       >
